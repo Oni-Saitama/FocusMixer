@@ -1,5 +1,3 @@
-<p align="center"><img src="docs/mixer.png" alt="Focus Mixer – main window" width="860"></p>
-
 <h1 align="center">Focus Mixer</h1>
 
 <p align="center">
@@ -15,6 +13,8 @@ Focus Mixer changes that: turn the wheel and only the app you are using right no
 or quieter – like the Windows volume mixer, but right at your fingertips.
 
 No volume wheel? Assign any key combination instead.
+
+<p align="center"><img src="docs/mixer.png" alt="Focus Mixer – main window" width="100%"></p>
 
 ## Features
 
@@ -33,18 +33,36 @@ No volume wheel? Assign any key combination instead.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/settings.png" alt="Settings with volume wheel and shortcut options"><br><sub><b>Settings</b> – volume wheel, custom shortcuts, startup and overlay options</sub></td>
-    <td width="50%"><img src="docs/output-device.png" alt="Output device picker in the sidebar"><br><sub><b>Output device</b> – switch between speakers, headphones and monitors</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/activity.png" alt="Activity history"><br><sub><b>Activity</b> – every change from wheel, shortcut or mixer window</sub></td>
-    <td><img src="docs/update.png" alt="Update dialog"><br><sub><b>Updates</b> – new versions show up with their release notes</sub></td>
-  </tr>
-</table>
+### 🎧 Output device
 
-<p align="center"><img src="docs/overlay.png" alt="On-screen overlay" width="360"><br><sub>The overlay that appears while you turn the wheel</sub></p>
+Switch between speakers, headphones and monitors right from the sidebar – no trip to the Windows sound settings.
+
+<img src="docs/output-device.png" alt="Output device picker in the sidebar" width="100%">
+
+### ⚙️ Settings
+
+Step size, volume wheel, custom shortcuts, startup, updates, language and overlay – all in one place,
+applied and saved instantly.
+
+<img src="docs/settings.png" alt="Settings with volume wheel and shortcut options" width="100%">
+
+### 💬 Overlay
+
+A short overlay shows the app and its new volume while you turn the wheel – on the monitor the app is on.
+
+<p align="center"><img src="docs/overlay.png" alt="On-screen overlay" width="480"></p>
+
+### 📜 Activity
+
+Every change from the wheel, a shortcut or the mixer window, with the old and the new value.
+
+<img src="docs/activity.png" alt="Activity history" width="100%">
+
+### 🔄 Updates
+
+When a new version is out, Focus Mixer shows what's new and installs it with one click.
+
+<img src="docs/update.png" alt="Update dialog with release notes" width="100%">
 
 ## Requirements
 

@@ -158,7 +158,9 @@ namespace FocusMixer
                 {
                     Download(url);
                     Swap();
-                    Process.Start(new ProcessStartInfo(ExePath, "--updated --tray") { UseShellExecute = false });
+                    // ShellExecute: the new process must not inherit our handles,
+                    // otherwise it would keep our listening socket and the port stays blocked
+                    Process.Start(new ProcessStartInfo(ExePath, "--updated --tray") { UseShellExecute = true });
                     onReady();
                 }
                 catch (UnauthorizedAccessException ex) { Fail("noaccess", ex); }
