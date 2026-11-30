@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -217,29 +217,12 @@ namespace FocusMixer
             string key = KeyFor(t);
             string kind = shortcut ? "shortcut" : "wheel";
 
-            if (!shortcut)
-            {
-                // The app changed its own volume right before us (it gets the key through a path we cannot block)
-                if (lastWheel != null && lastWheel.Key == key && (DateTime.UtcNow - lastWheel.Time).TotalSeconds < 1.5 &&
-                    vk != Native.VK_VOLUME_MUTE && lastWheel.Vk == vk &&
-                    (vk == Native.VK_VOLUME_UP ? curPct > lastWheel.Result : curPct < lastWheel.Result))
-                    MarkOwnKeys(key, t, info.Name);
-
-                if (HandlesKeysItself(key))
-                {
-                    // Leave it to the app, only show what it did
-                    ShowAfterApp(matched, key, info, curPct, muted, vk, hwnd);
-                    return;
-                }
-            }
-
             if (vk == Native.VK_VOLUME_MUTE)
             {
                 bool nm = !muted;
                 SetMute(matched, nm);
                 AddLog(key, info.Name, info.IconId, "mute", curPct, curPct, nm);
                 app.ShowOsd(info.IconId, info.Name, curPct, nm, null, hwnd, false);
-                if (!shortcut) CheckLater(matched, key, t, info, vk, curPct, nm, hwnd);
                 return;
             }
 
@@ -252,95 +235,24 @@ namespace FocusMixer
             if (vk == Native.VK_VOLUME_UP && muted) { SetMute(matched, false); muted = false; }
             AddLog(key, info.Name, info.IconId, kind, curPct, np, muted);
             app.ShowOsd(info.IconId, info.Name, np, muted, null, hwnd, false);
-            if (!shortcut)
+            KeepValue(matched, np);
+        }
+
+        /// <summary>
+        /// Some players (e.g. VLC) mirror their session volume into their own volume control and
+        /// write it back slightly changed. Re-apply our value once, so only Focus Mixer decides.
+        /// </summary>
+        void KeepValue(List<SessionRef> sessions, int pct)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
             {
-                lastWheel = new WheelPress { Key = key, Vk = vk, Result = np, Time = DateTime.UtcNow };
-                CheckLater(matched, key, t, info, vk, np, muted, hwnd);
-            }
-        }
-
-        // ------------------------------------------------------------------ Apps that handle the volume keys themselves
-        // Some players (e.g. VLC) read the volume wheel themselves, bypassing the keyboard hook.
-        // If we changed the volume too, every notch would count twice. Such apps are detected
-        // automatically and then left alone for the wheel; custom shortcuts still work for them.
-
-        class WheelPress { public string Key; public int Vk; public int Result; public DateTime Time; }
-        WheelPress lastWheel;
-
-        bool HandlesKeysItself(string key)
-        {
-            var list = settings.OwnKeyApps;
-            return list != null && list.Contains(key);
-        }
-
-        void MarkOwnKeys(string key, Target t, string name)
-        {
-            if (HandlesKeysItself(key)) return;
-            var list = new List<string>(settings.OwnKeyApps ?? new List<string>());
-            list.Add(key);
-            settings.OwnKeyApps = list; // replaced, never modified in place (it is serialized on other threads)
-            lastWheel = null;
-            Program.Log("Handles volume keys itself: " + name + " (" + key + ")");
-            app.SaveSettingsLater();
-        }
-
-        public bool ForgetOwnKeys(string key)
-        {
-            var list = new List<string>(settings.OwnKeyApps ?? new List<string>());
-            if (!list.Remove(key)) return false;
-            settings.OwnKeyApps = list;
-            app.SaveSettingsLater();
-            return true;
-        }
-
-        List<object> OwnKeyAppList()
-        {
-            var r = new List<object>();
-            foreach (var k in settings.OwnKeyApps ?? new List<string>())
-            {
-                string name = k.StartsWith("pid:") ? k : InfoFor(k, Path.GetFileName(k)).Name;
-                r.Add(new Dictionary<string, object> { { "key", k }, { "name", name } });
-            }
-            return r;
-        }
-
-        void Delay(int ms, Action a)
-        {
-            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(ms); queue.Add(a); });
-        }
-
-        /// <summary>Shortly after our change: did the app change the same session on its own?</summary>
-        void CheckLater(List<SessionRef> sessions, string key, Target t, AppInfo info, int vk, int expectedPct, bool expectedMute, IntPtr hwnd)
-        {
-            Delay(350, () =>
-            {
-                float v; bool m;
-                try { Read(sessions, out v, out m); } catch { return; }
-                int pct = Pct(v);
-                bool foreign = vk == Native.VK_VOLUME_MUTE ? m != expectedMute
-                    : vk == Native.VK_VOLUME_UP ? pct > expectedPct : pct < expectedPct;
-                if (!foreign) return;
-                MarkOwnKeys(key, t, info.Name);
-                if (vk == Native.VK_VOLUME_MUTE)
+                Thread.Sleep(300);
+                queue.Add(() =>
                 {
-                    // both toggled -> nothing happened; apply the mute once more
-                    SetMute(sessions, expectedMute);
-                    m = expectedMute;
-                }
-                app.ShowOsd(info.IconId, info.Name, pct, m, null, hwnd, false);
-            });
-        }
-
-        void ShowAfterApp(List<SessionRef> sessions, string key, AppInfo info, int beforePct, bool beforeMute, int vk, IntPtr hwnd)
-        {
-            Delay(200, () =>
-            {
-                float v; bool m;
-                try { Read(sessions, out v, out m); } catch { return; }
-                int pct = Pct(v);
-                if (vk == Native.VK_VOLUME_MUTE) AddLog(key, info.Name, info.IconId, "mute", pct, pct, m);
-                else AddLog(key, info.Name, info.IconId, "wheel", beforePct, pct, m);
-                app.ShowOsd(info.IconId, info.Name, pct, m, null, hwnd, false);
+                    float v; bool m;
+                    try { Read(sessions, out v, out m); } catch { return; }
+                    if (Pct(v) != pct) SetVol(sessions, pct / 100f);
+                });
             });
         }
 
@@ -415,9 +327,7 @@ namespace FocusMixer
             d["capture"] = app.CaptureInfo();
             d["version"] = Program.Version;
             d["run"] = Program.RunId;
-            d["update"] = Updater.State();
-            d["ownKeyApps"] = OwnKeyAppList();
-            return d;
+            d["update"] = Updater.State();            return d;
         }
 
         // Sessions from the last State() call, reused for the fast level meters

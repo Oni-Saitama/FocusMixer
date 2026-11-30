@@ -41,7 +41,9 @@ svg{flex:none}
 .sidebar{display:flex;flex-direction:column;padding:22px 14px 16px;background:rgba(10,7,14,.55);border-right:1px solid var(--line);backdrop-filter:blur(20px);min-height:0}
 .brand{display:flex;align-items:center;gap:12px;padding:2px 8px 24px}
 .brand .logo{width:42px;height:42px;border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 8px 26px rgba(98,227,192,.22)}
-.brand .name{font:700 17px/1.2 var(--display)}
+.brand .name{font:700 17px/1.2 var(--display);display:flex;align-items:center;gap:7px;white-space:nowrap}
+.brand .ver{font:700 10.5px/1 var(--body);letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);border:1px solid rgba(98,227,192,.25);padding:3px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+.brand .ver:empty{display:none}
 .brand .sub{color:var(--muted);font-size:12px}
 .nav{display:flex;flex-direction:column;gap:4px}
 .nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--muted);cursor:pointer;border:1px solid transparent;background:none;font:inherit;text-align:left;transition:background .15s,color .15s,border-color .15s}
@@ -217,11 +219,6 @@ input[type=range]:disabled::-webkit-slider-thumb{background:#bdb3c8;box-shadow:n
 .hk-err.warn{color:#f3c27a !important}
 .hk-err:empty{display:none}
 .set-row[hidden]{display:none}
-.own-apps{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:50%}
-.own-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 11px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:12.5px;font-weight:600}
-.own-chip button{width:22px;height:22px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0}
-.own-chip button:hover{background:rgba(255,255,255,.1);color:var(--text)}
-.own-chip .ico{width:14px;height:14px}
 .hk-set{min-width:96px;justify-content:center}
 .hk-clear{width:36px;height:36px}
 .hk-clear[hidden]{display:none}
@@ -340,7 +337,7 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
         <path d="M14 26h8l10-8v28l-10-8h-8z" fill="#0e2a27"/>
         <path d="M37.66 26.34a8 8 0 0 1 0 11.32M43.31 20.69a16 16 0 0 1 0 22.62" fill="none" stroke="#0e2a27" stroke-width="4" stroke-linecap="round"/>
       </svg>
-      <div class="txt"><div class="name">Focus Mixer</div><div class="sub">Lautstärke pro App</div></div>
+      <div class="txt"><div class="name">Focus Mixer<span class="ver" id="brand-ver"></span></div><div class="sub">Lautstärke pro App</div></div>
     </div>
 
     <nav class="nav" aria-label="Bereiche">
@@ -444,10 +441,6 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
         <div class="set-row">
           <div class="txt"><div class="t">Stummtaste schaltet die App stumm</div><div class="d">Sonst bleibt die Stummtaste bei Windows.</div></div>
           <button class="toggle" data-setting="muteKey" role="switch" aria-label="Stummtaste schaltet die App stumm"></button>
-        </div>
-        <div class="set-row" id="own-row" hidden>
-          <div class="txt"><div class="t">Apps mit eigener Steuerung</div><div class="d">Diese Apps reagieren selbst auf das Lautstärkerad (z. B. VLC). Der Mixer lässt sie dann in Ruhe, damit sich die Lautstärke nicht doppelt ändert.</div></div>
-          <div class="own-apps" id="own-apps"></div>
         </div>
         <div class="card-sub"><b><svg class="ico"><use href="#i-keyboard"/></svg>Tastenkürzel</b><span>Für Tastaturen ohne Lautstärkerad – wirken immer auf die App im Vordergrund.</span></div>
         <div class="set-row hk-row" data-hk="up">
@@ -978,7 +971,6 @@ function demoState() {
   return {
     lang, version: '1.0.0', hook: true, capture: null, run: 'demo',
     update: demoUpdate(),
-    ownKeyApps: [{key:'vlc', name:'VLC media player'}],
     focus: {name:'Spotify', icon:-1, hasAudio:true, volume:45, muted:false, peak:wave(0, .8), active:true},
     master: {volume:100, muted:false, available:true, device: de ? 'Lautsprecher (Realtek Audio)' : 'Speakers (Realtek Audio)', corrections:0},
     devices: demoDevices.map(d => ({...d, name: de ? d.name : d.name.replace('Lautsprecher', 'Speakers').replace('Kopfhörer', 'Headphones')})),
@@ -1176,27 +1168,11 @@ async function pollLevels() {
   setTimeout(pollLevels, document.hidden ? 500 : 33);
 }
 
-// ---------- Apps that handle the volume keys themselves ----------
-let lastOwn = '';
-function renderOwnApps() {
-  const list = state.ownKeyApps || [], sig = JSON.stringify([list, lang]);
-  if (sig === lastOwn) return;
-  lastOwn = sig;
-  $('#own-row').hidden = !list.length;
-  $('#own-apps').innerHTML = list.map(a => `<span class="own-chip">${esc(a.name)}<button data-key="${esc(a.key)}" title="${esc(t('Wieder vom Mixer steuern lassen'))}" aria-label="${esc(t('Wieder vom Mixer steuern lassen'))}">${svg('i-x')}</button></span>`).join('');
-}
-$('#own-apps').addEventListener('click', e => {
-  const b = e.target.closest('button[data-key]');
-  if (!b || !state) return;
-  state.ownKeyApps = (state.ownKeyApps || []).filter(a => a.key !== b.dataset.key);
-  renderOwnApps();
-  api('/api/ownkeys/remove', {key: b.dataset.key}).catch(() => {});
-});
-
 // ---------- Polling ----------
 function render() {
-  renderHero(); renderSystem(); renderApps(); renderLog(); renderSettings(false); renderHotkeys(); renderUpdate(); renderOwnApps();
+  renderHero(); renderSystem(); renderApps(); renderLog(); renderSettings(false); renderHotkeys(); renderUpdate();
   $('#version').textContent = state.version || '';
+  $('#brand-ver').textContent = state.version ? 'v' + state.version : '';
 }
 async function poll() {
   if (ended) return;

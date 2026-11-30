@@ -174,8 +174,6 @@ namespace FocusMixer
         public string HkDown { get; set; }
         public string HkMute { get; set; }
         public bool CheckUpdates { get; set; }
-        /// <summary>Apps (exe path, lower case) that react to the volume keys themselves, e.g. VLC.</summary>
-        public List<string> OwnKeyApps { get; set; }
 
         public static readonly string[] OsdPositions = { "top", "center", "bottom" };
         static readonly object sync = new object();
@@ -185,7 +183,6 @@ namespace FocusMixer
             Step = 5; Intercept = true; MuteKey = true; KeepMaster = true;
             Osd = true; OsdPos = "bottom"; OpenOnStart = true; Language = "auto";
             HkUp = ""; HkDown = ""; HkMute = ""; CheckUpdates = true;
-            OwnKeyApps = new List<string>();
         }
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.json"); } }
@@ -207,9 +204,7 @@ namespace FocusMixer
                         else if (s.OsdPos == "unten") s.OsdPos = "bottom";
                         if (Array.IndexOf(OsdPositions, s.OsdPos) < 0) s.OsdPos = "bottom";
                         if (!L.IsValid(s.Language)) s.Language = "auto";
-                        if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;
-                        if (s.OwnKeyApps == null) s.OwnKeyApps = new List<string>();
-                        L.Set(s.Language);
+                        if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;                        L.Set(s.Language);
                         return s;
                     }
                 }

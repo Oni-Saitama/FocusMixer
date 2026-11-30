@@ -154,16 +154,13 @@ window.FM_I18N = {
     /*142 */ 'Download fehlgeschlagen. Prüfe deine Internetverbindung.',
     /*143 */ 'Wird neu gestartet …',
     /*144 */ 'Erneut versuchen',
-    /*145 */ 'Apps mit eigener Steuerung',
-    /*146 */ 'Diese Apps reagieren selbst auf das Lautstärkerad (z. B. VLC). Der Mixer lässt sie dann in Ruhe, damit sich die Lautstärke nicht doppelt ändert.',
-    /*147 */ 'Wieder vom Mixer steuern lassen',
-    /*148 */ 'Hinweis: Diese Taste funktioniert dann in anderen Programmen nicht mehr.',
-    /*149 */ 'Lautstärkerad & Lautstärketasten',
-    /*150 */ 'Ein Lautstärkerad und Lauter-/Leiser-Tasten (z. B. Fn + F11/F12) funktionieren gleich.',
-    /*151 */ 'Lauter/Leiser steuert die fokussierte App',
-    /*152 */ 'Rad oder Tasten ändern nur die App im Vordergrund, nicht mehr die Windows-Lautstärke.',
-    /*153 */ 'Lautstärketasten aktiv',
-    /*154 */ 'Lautstärketasten aus'
+    /*145 */ 'Hinweis: Diese Taste funktioniert dann in anderen Programmen nicht mehr.',
+    /*146 */ 'Lautstärkerad & Lautstärketasten',
+    /*147 */ 'Ein Lautstärkerad und Lauter-/Leiser-Tasten (z. B. Fn + F11/F12) funktionieren gleich.',
+    /*148 */ 'Lauter/Leiser steuert die fokussierte App',
+    /*149 */ 'Rad oder Tasten ändern nur die App im Vordergrund, nicht mehr die Windows-Lautstärke.',
+    /*150 */ 'Lautstärketasten aktiv',
+    /*151 */ 'Lautstärketasten aus'
   ],
 
   langs: {
@@ -257,16 +254,13 @@ window.FM_I18N = {
       142: 'Download failed. Check your internet connection.',
       143: 'Restarting …',
       144: 'Try again',
-      145: 'Apps with their own control',
-      146: 'These apps react to the volume wheel themselves (e.g. VLC). The mixer leaves them alone so the volume does not change twice.',
-      147: 'Let the mixer control it again',
-      148: 'Note: this key will no longer work in other programs.',
-      149: 'Volume wheel & volume keys',
-      150: 'A volume wheel and louder/quieter keys (e.g. Fn + F11/F12) work the same way.',
-      151: 'Louder/quieter controls the focused app',
-      152: 'The wheel or keys change only the app in the foreground, no longer the Windows volume.',
-      153: 'Volume keys active',
-      154: 'Volume keys off'
+      145: 'Note: this key will no longer work in other programs.',
+      146: 'Volume wheel & volume keys',
+      147: 'A volume wheel and louder/quieter keys (e.g. Fn + F11/F12) work the same way.',
+      148: 'Louder/quieter controls the focused app',
+      149: 'The wheel or keys change only the app in the foreground, no longer the Windows volume.',
+      150: 'Volume keys active',
+      151: 'Volume keys off'
     } },
 
     fr: { name: 'Français', t: {
@@ -357,16 +351,13 @@ window.FM_I18N = {
       142: 'Échec du téléchargement. Vérifiez votre connexion Internet.',
       143: 'Redémarrage …',
       144: 'Réessayer',
-      145: 'Applications avec leur propre contrôle',
-      146: 'Ces applications réagissent elles-mêmes à la molette de volume (p. ex. VLC). Le mixeur les laisse tranquilles pour que le volume ne change pas deux fois.',
-      147: 'Laisser à nouveau le mixeur la contrôler',
-      148: 'Remarque : cette touche ne fonctionnera plus dans les autres programmes.',
-      149: 'Molette et touches de volume',
-      150: 'Une molette de volume et des touches plus fort/moins fort (p. ex. Fn + F11/F12) fonctionnent de la même façon.',
-      151: 'Plus fort/moins fort contrôle l’application active',
-      152: 'La molette ou les touches ne changent que l’application au premier plan, plus le volume de Windows.',
-      153: 'Touches de volume actives',
-      154: 'Touches de volume désactivées'
+      145: 'Remarque : cette touche ne fonctionnera plus dans les autres programmes.',
+      146: 'Molette et touches de volume',
+      147: 'Une molette de volume et des touches plus fort/moins fort (p. ex. Fn + F11/F12) fonctionnent de la même façon.',
+      148: 'Plus fort/moins fort contrôle l’application active',
+      149: 'La molette ou les touches ne changent que l’application au premier plan, plus le volume de Windows.',
+      150: 'Touches de volume actives',
+      151: 'Touches de volume désactivées'
     } },
 
     es: { name: 'Español', t: {
@@ -457,16 +448,13 @@ window.FM_I18N = {
       142: 'Error en la descarga. Comprueba tu conexión a Internet.',
       143: 'Reiniciando …',
       144: 'Reintentar',
-      145: 'Apps con control propio',
-      146: 'Estas apps reaccionan por sí mismas a la rueda de volumen (p. ej., VLC). El mezclador no las toca para que el volumen no cambie dos veces.',
-      147: 'Volver a controlar con el mezclador',
-      148: 'Nota: esta tecla dejará de funcionar en otros programas.',
-      149: 'Rueda y teclas de volumen',
-      150: 'Una rueda de volumen y las teclas subir/bajar (p. ej., Fn + F11/F12) funcionan igual.',
-      151: 'Subir/bajar controla la app en primer plano',
-      152: 'La rueda o las teclas solo cambian la app en primer plano, ya no el volumen de Windows.',
-      153: 'Teclas de volumen activas',
-      154: 'Teclas de volumen desactivadas'
+      145: 'Nota: esta tecla dejará de funcionar en otros programas.',
+      146: 'Rueda y teclas de volumen',
+      147: 'Una rueda de volumen y las teclas subir/bajar (p. ej., Fn + F11/F12) funcionan igual.',
+      148: 'Subir/bajar controla la app en primer plano',
+      149: 'La rueda o las teclas solo cambian la app en primer plano, ya no el volumen de Windows.',
+      150: 'Teclas de volumen activas',
+      151: 'Teclas de volumen desactivadas'
     } },
 
     it: { name: 'Italiano', t: {
@@ -557,16 +545,13 @@ window.FM_I18N = {
       142: 'Download non riuscito. Controlla la connessione a Internet.',
       143: 'Riavvio …',
       144: 'Riprova',
-      145: 'App con controllo proprio',
-      146: 'Queste app reagiscono da sole alla rotella del volume (ad es. VLC). Il mixer le lascia stare, così il volume non cambia due volte.',
-      147: 'Fai controllare di nuovo dal mixer',
-      148: 'Nota: questo tasto non funzionerà più negli altri programmi.',
-      149: 'Rotella e tasti del volume',
-      150: 'Una rotella del volume e i tasti alza/abbassa (ad es. Fn + F11/F12) funzionano allo stesso modo.',
-      151: 'Alza/abbassa controlla l’app in primo piano',
-      152: 'La rotella o i tasti cambiano solo l’app in primo piano, non più il volume di Windows.',
-      153: 'Tasti del volume attivi',
-      154: 'Tasti del volume disattivati'
+      145: 'Nota: questo tasto non funzionerà più negli altri programmi.',
+      146: 'Rotella e tasti del volume',
+      147: 'Una rotella del volume e i tasti alza/abbassa (ad es. Fn + F11/F12) funzionano allo stesso modo.',
+      148: 'Alza/abbassa controlla l’app in primo piano',
+      149: 'La rotella o i tasti cambiano solo l’app in primo piano, non più il volume di Windows.',
+      150: 'Tasti del volume attivi',
+      151: 'Tasti del volume disattivati'
     } },
 
     pt: { name: 'Português', t: {
@@ -657,16 +642,13 @@ window.FM_I18N = {
       142: 'Falha no download. Verifique sua conexão com a internet.',
       143: 'Reiniciando …',
       144: 'Tentar novamente',
-      145: 'Apps com controle próprio',
-      146: 'Estes apps reagem sozinhos à roda de volume (ex.: VLC). O mixer não mexe neles para que o volume não mude duas vezes.',
-      147: 'Deixar o mixer controlar de novo',
-      148: 'Observação: esta tecla não funcionará mais em outros programas.',
-      149: 'Roda e teclas de volume',
-      150: 'Uma roda de volume e as teclas aumentar/diminuir (ex.: Fn + F11/F12) funcionam da mesma forma.',
-      151: 'Aumentar/diminuir controla o app em foco',
-      152: 'A roda ou as teclas mudam só o app em primeiro plano, não mais o volume do Windows.',
-      153: 'Teclas de volume ativas',
-      154: 'Teclas de volume desativadas'
+      145: 'Observação: esta tecla não funcionará mais em outros programas.',
+      146: 'Roda e teclas de volume',
+      147: 'Uma roda de volume e as teclas aumentar/diminuir (ex.: Fn + F11/F12) funcionam da mesma forma.',
+      148: 'Aumentar/diminuir controla o app em foco',
+      149: 'A roda ou as teclas mudam só o app em primeiro plano, não mais o volume do Windows.',
+      150: 'Teclas de volume ativas',
+      151: 'Teclas de volume desativadas'
     } },
 
     nl: { name: 'Nederlands', t: {
@@ -757,16 +739,13 @@ window.FM_I18N = {
       142: 'Downloaden mislukt. Controleer je internetverbinding.',
       143: 'Opnieuw starten …',
       144: 'Opnieuw proberen',
-      145: 'Apps met eigen bediening',
-      146: 'Deze apps reageren zelf op het volumewiel (bijv. VLC). De mixer laat ze met rust, zodat het volume niet dubbel verandert.',
-      147: 'Weer door de mixer laten bedienen',
-      148: 'Let op: deze toets werkt dan niet meer in andere programma’s.',
-      149: 'Volumewiel en volumetoetsen',
-      150: 'Een volumewiel en harder/zachter-toetsen (bijv. Fn + F11/F12) werken op dezelfde manier.',
-      151: 'Harder/zachter bedient de app op de voorgrond',
-      152: 'Het wiel of de toetsen veranderen alleen de app op de voorgrond, niet meer het Windows-volume.',
-      153: 'Volumetoetsen actief',
-      154: 'Volumetoetsen uit'
+      145: 'Let op: deze toets werkt dan niet meer in andere programma’s.',
+      146: 'Volumewiel en volumetoetsen',
+      147: 'Een volumewiel en harder/zachter-toetsen (bijv. Fn + F11/F12) werken op dezelfde manier.',
+      148: 'Harder/zachter bedient de app op de voorgrond',
+      149: 'Het wiel of de toetsen veranderen alleen de app op de voorgrond, niet meer het Windows-volume.',
+      150: 'Volumetoetsen actief',
+      151: 'Volumetoetsen uit'
     } },
 
     pl: { name: 'Polski', t: {
@@ -857,16 +836,13 @@ window.FM_I18N = {
       142: 'Pobieranie nie powiodło się. Sprawdź połączenie z internetem.',
       143: 'Ponowne uruchamianie …',
       144: 'Spróbuj ponownie',
-      145: 'Aplikacje z własnym sterowaniem',
-      146: 'Te aplikacje same reagują na pokrętło głośności (np. VLC). Mikser ich nie rusza, aby głośność nie zmieniała się podwójnie.',
-      147: 'Przywróć sterowanie mikserem',
-      148: 'Uwaga: ten klawisz przestanie działać w innych programach.',
-      149: 'Pokrętło i klawisze głośności',
-      150: 'Pokrętło głośności i klawisze głośniej/ciszej (np. Fn + F11/F12) działają tak samo.',
-      151: 'Głośniej/ciszej steruje aktywną aplikacją',
-      152: 'Pokrętło lub klawisze zmieniają tylko aplikację na pierwszym planie, a nie głośność Windows.',
-      153: 'Klawisze głośności aktywne',
-      154: 'Klawisze głośności wyłączone'
+      145: 'Uwaga: ten klawisz przestanie działać w innych programach.',
+      146: 'Pokrętło i klawisze głośności',
+      147: 'Pokrętło głośności i klawisze głośniej/ciszej (np. Fn + F11/F12) działają tak samo.',
+      148: 'Głośniej/ciszej steruje aktywną aplikacją',
+      149: 'Pokrętło lub klawisze zmieniają tylko aplikację na pierwszym planie, a nie głośność Windows.',
+      150: 'Klawisze głośności aktywne',
+      151: 'Klawisze głośności wyłączone'
     } },
 
     tr: { name: 'Türkçe', t: {
@@ -957,16 +933,13 @@ window.FM_I18N = {
       142: 'İndirme başarısız. İnternet bağlantını kontrol et.',
       143: 'Yeniden başlatılıyor …',
       144: 'Tekrar dene',
-      145: 'Kendi kontrolü olan uygulamalar',
-      146: 'Bu uygulamalar ses tekerleğine kendileri tepki verir (ör. VLC). Ses iki kez değişmesin diye mikser onlara dokunmaz.',
-      147: 'Yeniden mikser kontrol etsin',
-      148: 'Not: Bu tuş artık diğer programlarda çalışmayacak.',
-      149: 'Ses tekerleği ve ses tuşları',
-      150: 'Ses tekerleği ve sesi artır/azalt tuşları (ör. Fn + F11/F12) aynı şekilde çalışır.',
-      151: 'Sesi artır/azalt odaktaki uygulamayı kontrol eder',
-      152: 'Tekerlek veya tuşlar yalnızca ön plandaki uygulamayı değiştirir, artık Windows sesini değil.',
-      153: 'Ses tuşları etkin',
-      154: 'Ses tuşları kapalı'
+      145: 'Not: Bu tuş artık diğer programlarda çalışmayacak.',
+      146: 'Ses tekerleği ve ses tuşları',
+      147: 'Ses tekerleği ve sesi artır/azalt tuşları (ör. Fn + F11/F12) aynı şekilde çalışır.',
+      148: 'Sesi artır/azalt odaktaki uygulamayı kontrol eder',
+      149: 'Tekerlek veya tuşlar yalnızca ön plandaki uygulamayı değiştirir, artık Windows sesini değil.',
+      150: 'Ses tuşları etkin',
+      151: 'Ses tuşları kapalı'
     } },
 
     ru: { name: 'Русский', t: {
@@ -1057,16 +1030,13 @@ window.FM_I18N = {
       142: 'Ошибка загрузки. Проверьте подключение к интернету.',
       143: 'Перезапуск …',
       144: 'Повторить',
-      145: 'Приложения с собственным управлением',
-      146: 'Эти приложения сами реагируют на колесо громкости (например, VLC). Микшер их не трогает, чтобы громкость не менялась дважды.',
-      147: 'Снова управлять через микшер',
-      148: 'Внимание: эта клавиша перестанет работать в других программах.',
-      149: 'Колесо и клавиши громкости',
-      150: 'Колесо громкости и клавиши громче/тише (например, Fn + F11/F12) работают одинаково.',
-      151: 'Громче/тише управляет активным приложением',
-      152: 'Колесо или клавиши меняют только приложение на переднем плане, а не громкость Windows.',
-      153: 'Клавиши громкости активны',
-      154: 'Клавиши громкости выключены'
+      145: 'Внимание: эта клавиша перестанет работать в других программах.',
+      146: 'Колесо и клавиши громкости',
+      147: 'Колесо громкости и клавиши громче/тише (например, Fn + F11/F12) работают одинаково.',
+      148: 'Громче/тише управляет активным приложением',
+      149: 'Колесо или клавиши меняют только приложение на переднем плане, а не громкость Windows.',
+      150: 'Клавиши громкости активны',
+      151: 'Клавиши громкости выключены'
     } },
 
     ja: { name: '日本語', t: {
@@ -1157,16 +1127,13 @@ window.FM_I18N = {
       142: 'ダウンロードに失敗しました。インターネット接続を確認してください。',
       143: '再起動しています …',
       144: '再試行',
-      145: '独自に制御するアプリ',
-      146: 'これらのアプリは音量ホイールに自分で反応します（例: VLC）。音量が二重に変わらないよう、ミキサーは操作しません。',
-      147: '再びミキサーで制御する',
-      148: '注意: このキーは他のプログラムでは使えなくなります。',
-      149: '音量ホイールと音量キー',
-      150: '音量ホイールと音量の上げ下げキー（例: Fn + F11/F12）は同じように動作します。',
-      151: '音量の上げ下げで前面のアプリを操作',
-      152: 'ホイールやキーは前面のアプリだけを変更し、Windows の音量は変えません。',
-      153: '音量キー有効',
-      154: '音量キー無効'
+      145: '注意: このキーは他のプログラムでは使えなくなります。',
+      146: '音量ホイールと音量キー',
+      147: '音量ホイールと音量の上げ下げキー（例: Fn + F11/F12）は同じように動作します。',
+      148: '音量の上げ下げで前面のアプリを操作',
+      149: 'ホイールやキーは前面のアプリだけを変更し、Windows の音量は変えません。',
+      150: '音量キー有効',
+      151: '音量キー無効'
     } },
 
     zh: { name: '简体中文', t: {
@@ -1257,16 +1224,13 @@ window.FM_I18N = {
       142: '下载失败。请检查网络连接。',
       143: '正在重新启动 …',
       144: '重试',
-      145: '自行控制的应用',
-      146: '这些应用会自行响应音量滚轮（例如 VLC）。为避免音量变化两次，混音器不会再调整它们。',
-      147: '重新由混音器控制',
-      148: '注意：此键在其他程序中将无法正常使用。',
-      149: '音量滚轮与音量键',
-      150: '音量滚轮和音量加/减键（例如 Fn + F11/F12）的作用相同。',
-      151: '音量加/减控制前台应用',
-      152: '滚轮或按键只改变前台应用的音量，不再改变 Windows 音量。',
-      153: '音量键已启用',
-      154: '音量键已关闭'
+      145: '注意：此键在其他程序中将无法正常使用。',
+      146: '音量滚轮与音量键',
+      147: '音量滚轮和音量加/减键（例如 Fn + F11/F12）的作用相同。',
+      148: '音量加/减控制前台应用',
+      149: '滚轮或按键只改变前台应用的音量，不再改变 Windows 音量。',
+      150: '音量键已启用',
+      151: '音量键已关闭'
     } }
   }
 };

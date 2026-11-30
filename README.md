@@ -22,7 +22,6 @@ No volume wheel? Assign any key combination instead.
 - 🔒 **Windows stays at 100 %** – if anything changes the master volume, it is reset right away (can be turned off).
 - ⌨️ **Volume wheel or volume keys** – a wheel and louder/quieter keys (e.g. Fn + F11/F12) work the same way.
 - 🎹 **Custom shortcuts** for louder, quieter and mute – a single key (e.g. F8) or any combination. One step size for wheel, keys and shortcuts.
-- 🎬 **Players with their own volume keys** (e.g. VLC) are detected automatically, so the volume never changes twice.
 - 🎧 **Switch the output device** from the sidebar – speakers, headphones or monitor in one click.
 - 💬 **On-screen overlay** with app name, icon and volume – on the monitor the app is on, never steals focus.
 - 🧩 **Multi-process apps just work** – Chrome, Edge, Firefox, Discord, Spotify, Store apps and games started from launchers are controlled as one app.
@@ -101,7 +100,6 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Louder/quieter controls the focused app | on | Volume wheel or louder/quieter keys change only the app in the foreground |
 | Mute key mutes the app | on | Otherwise the mute key stays with Windows |
 | Shortcuts | not set | Louder, quieter, mute on/off – a single key or a combination |
-| Apps with their own control | – | Detected apps (e.g. VLC) that handle the volume keys themselves; remove one to let the mixer control it again |
 | Keep Windows volume at 100 % | on | Resets the master volume whenever it changes |
 | Start with Windows | off | Starts hidden in the tray |
 | Open window when the program starts | on | Never opens when started with Windows |
@@ -115,7 +113,7 @@ Settings are stored in `%APPDATA%\FocusMixer\settings.json`.
 
 - **Apps running as administrator:** Windows does not let a normal program catch keys while an elevated window is in front. Run Focus Mixer as administrator too if you need that.
 - **Keyboard software:** Some vendor tools (e.g. Corsair iCUE, Logitech G HUB) handle the wheel themselves. Set the wheel to the standard volume keys there.
-- **Players that read the volume keys themselves** (e.g. VLC) get them in a way no program can block. Focus Mixer notices this after the first notch and leaves the volume of that app to the app itself. Custom shortcuts still work for it.
+- **Players with their own volume slider** (e.g. VLC) show the same per-app volume that Focus Mixer changes, so their slider moves along. The change itself comes only from Focus Mixer.
 - **Browsers:** all windows and tabs of one browser share one volume, because Windows sees them as one app.
 - An app appears only once it has opened an audio stream (that is how Windows works).
 

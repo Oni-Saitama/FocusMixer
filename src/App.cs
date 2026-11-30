@@ -83,12 +83,6 @@ namespace FocusMixer
             tray.ShowBalloonTip(10000);
         }
 
-        /// <summary>Saves the settings on the UI thread (callable from any thread).</summary>
-        public void SaveSettingsLater()
-        {
-            try { ui.BeginInvoke(new Action(Cfg.Save)); } catch (InvalidOperationException) { }
-        }
-
         void InstallUpdate()
         {
             Updater.InstallAsync(() => ui.BeginInvoke(new Action(Quit)));
@@ -383,11 +377,6 @@ namespace FocusMixer
                     {
                         string id = Str(data, "id");
                         return Ok(engine.Call(() => engine.SetOutput(id)));
-                    }
-                case "/api/ownkeys/remove":
-                    {
-                        string key = Str(data, "key");
-                        return Ok(engine.Call(() => engine.ForgetOwnKeys(key)));
                     }
                 case "/api/log/clear":
                     return Ok(engine.Call(() => engine.ClearLog()));
