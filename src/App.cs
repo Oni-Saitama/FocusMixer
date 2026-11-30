@@ -83,6 +83,12 @@ namespace FocusMixer
             tray.ShowBalloonTip(10000);
         }
 
+        /// <summary>Saves the settings on the UI thread (callable from any thread).</summary>
+        public void SaveSettingsLater()
+        {
+            try { ui.BeginInvoke(new Action(Cfg.Save)); } catch (InvalidOperationException) { }
+        }
+
         void InstallUpdate()
         {
             Updater.InstallAsync(() => ui.BeginInvoke(new Action(Quit)));
@@ -151,7 +157,8 @@ namespace FocusMixer
                 }
 
                 // Volume keys / volume wheel
-                if (Cfg.Intercept && (vk == Native.VK_VOLUME_UP || vk == Native.VK_VOLUME_DOWN || (vk == Native.VK_VOLUME_MUTE && Cfg.MuteKey)))
+                // (a volume wheel and louder/quieter keys send the same keys; each can be turned off on its own)
+                if ((Cfg.Intercept && (vk == Native.VK_VOLUME_UP || vk == Native.VK_VOLUME_DOWN)) || (Cfg.MuteKey && vk == Native.VK_VOLUME_MUTE))
                 {
                     if (down) engine.OnKey(vk, Native.GetForegroundWindow());
                     return new IntPtr(1); // swallow the key -> the Windows volume stays untouched
@@ -182,7 +189,7 @@ namespace FocusMixer
             {
                 if (vk == 0x1B && mods == 0) { captureAction = null; captureError = null; return; } // Esc = cancel
                 if (Hotkeys.IsVolumeKey(vk)) { captureError = "volume"; return; }
-                if (mods == 0 && !Hotkeys.AllowedWithoutModifier(vk)) { captureError = "modifier"; return; }
+                // single keys without Ctrl/Alt/Shift/Win are allowed; the UI warns about typing keys
 
                 string val = Hotkeys.Format(vk, mods);
                 if (Cfg.HkUp == val) Cfg.HkUp = "";
@@ -265,7 +272,7 @@ namespace FocusMixer
             EventHandler texts = (s, e) =>
             {
                 open.Text = L.T("Mixer öffnen", "Open mixer");
-                interceptItem.Text = L.T("Lautstärkerad steuert Apps", "Volume wheel controls apps");
+                interceptItem.Text = L.T("Lautstärkerad steuert Apps", "Volume wheel / keys control apps");
                 quit.Text = L.T("Beenden", "Quit");
             };
             texts(null, EventArgs.Empty);
@@ -322,6 +329,8 @@ namespace FocusMixer
                     return Response.Bytes(AppIcon.Png(128), "image/png", "max-age=86400");
                 if (p == "/api/state")
                     return Response.Json(engine.Call(() => engine.State()));
+                if (p == "/api/levels")
+                    return Response.Json(engine.Call(() => engine.Levels()));
                 if (p.StartsWith("/api/icon/"))
                 {
                     int id;
@@ -374,6 +383,11 @@ namespace FocusMixer
                     {
                         string id = Str(data, "id");
                         return Ok(engine.Call(() => engine.SetOutput(id)));
+                    }
+                case "/api/ownkeys/remove":
+                    {
+                        string key = Str(data, "key");
+                        return Ok(engine.Call(() => engine.ForgetOwnKeys(key)));
                     }
                 case "/api/log/clear":
                     return Ok(engine.Call(() => engine.ClearLog()));

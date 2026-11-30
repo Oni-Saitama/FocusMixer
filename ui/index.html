@@ -142,7 +142,7 @@ input[type=range]:disabled::-webkit-slider-thumb{background:#bdb3c8;box-shadow:n
 .hero-controls{position:relative;display:flex;gap:14px;align-items:center;margin-top:20px}
 .hero-controls input{flex:1}
 .hero-meter{position:relative;height:3px;border-radius:2px;background:rgba(255,255,255,.06);margin-top:14px;overflow:hidden}
-.hero-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,rgba(98,227,192,.4),var(--accent));transition:width .12s linear}
+.hero-meter i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,rgba(98,227,192,.4),var(--accent));will-change:transform}
 .hero.empty .hero-controls,.hero.empty .hero-meter{opacity:.4;pointer-events:none}
 
 /* ---------- System card ---------- */
@@ -167,7 +167,7 @@ input[type=range]:disabled::-webkit-slider-thumb{background:#bdb3c8;box-shadow:n
 .tag{flex:none;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent);border-radius:6px;padding:2px 6px}
 .app-meta{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px;margin-top:3px}
 .meter{width:56px;height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
-.meter i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width .12s linear}
+.meter i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:var(--accent);border-radius:2px;will-change:transform}
 .value{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
 .is-muted .value{color:var(--dim)}
 .demo-ico{width:70%;height:70%;border-radius:28%;display:grid;place-items:center;color:#fff;font:800 13px var(--display)}
@@ -214,7 +214,14 @@ input[type=range]:disabled::-webkit-slider-thumb{background:#bdb3c8;box-shadow:n
 @keyframes blink{50%{opacity:.45}}
 .hk-row.capturing{background:rgba(98,227,192,.06)}
 .hk-err{color:var(--danger) !important}
+.hk-err.warn{color:#f3c27a !important}
 .hk-err:empty{display:none}
+.set-row[hidden]{display:none}
+.own-apps{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:50%}
+.own-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 11px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:12.5px;font-weight:600}
+.own-chip button{width:22px;height:22px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0}
+.own-chip button:hover{background:rgba(255,255,255,.1);color:var(--text)}
+.own-chip .ico{width:14px;height:14px}
 .hk-set{min-width:96px;justify-content:center}
 .hk-clear{width:36px;height:36px}
 .hk-clear[hidden]{display:none}
@@ -348,7 +355,7 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
 
     <div class="spacer"></div>
     <div class="status-card">
-      <div class="status-line"><span class="dot" id="st-dot"></span><span id="st-hook">Lautstärkerad aktiv</span></div>
+      <div class="status-line"><span class="dot" id="st-dot"></span><span id="st-hook">Lautstärketasten aktiv</span></div>
       <div class="status-main"><span>Windows</span><b id="st-master">100<small>%</small></b></div>
       <div class="mini-bar"><i id="st-bar" style="width:100%"></i></div>
       <div class="st-label">Ausgabegerät</div>
@@ -429,14 +436,18 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
             <button data-value="1">1 %</button><button data-value="2">2 %</button><button data-value="5">5 %</button><button data-value="10">10 %</button>
           </div>
         </div>
-        <div class="card-sub"><b><svg class="ico"><use href="#i-knob"/></svg>Lautstärkerad</b></div>
+        <div class="card-sub"><b><svg class="ico"><use href="#i-knob"/></svg>Lautstärkerad &amp; Lautstärketasten</b><span>Ein Lautstärkerad und Lauter-/Leiser-Tasten (z. B. Fn + F11/F12) funktionieren gleich.</span></div>
         <div class="set-row">
-          <div class="txt"><div class="t">Lautstärkerad steuert die fokussierte App</div><div class="d">Die Lautstärketasten werden abgefangen und verändern nicht mehr Windows.</div></div>
-          <button class="toggle" data-setting="intercept" role="switch" aria-label="Lautstärkerad steuert die fokussierte App"></button>
+          <div class="txt"><div class="t">Lauter/Leiser steuert die fokussierte App</div><div class="d">Rad oder Tasten ändern nur die App im Vordergrund, nicht mehr die Windows-Lautstärke.</div></div>
+          <button class="toggle" data-setting="intercept" role="switch" aria-label="Lauter/Leiser steuert die fokussierte App"></button>
         </div>
         <div class="set-row">
           <div class="txt"><div class="t">Stummtaste schaltet die App stumm</div><div class="d">Sonst bleibt die Stummtaste bei Windows.</div></div>
           <button class="toggle" data-setting="muteKey" role="switch" aria-label="Stummtaste schaltet die App stumm"></button>
+        </div>
+        <div class="set-row" id="own-row" hidden>
+          <div class="txt"><div class="t">Apps mit eigener Steuerung</div><div class="d">Diese Apps reagieren selbst auf das Lautstärkerad (z. B. VLC). Der Mixer lässt sie dann in Ruhe, damit sich die Lautstärke nicht doppelt ändert.</div></div>
+          <div class="own-apps" id="own-apps"></div>
         </div>
         <div class="card-sub"><b><svg class="ico"><use href="#i-keyboard"/></svg>Tastenkürzel</b><span>Für Tastaturen ohne Lautstärkerad – wirken immer auf die App im Vordergrund.</span></div>
         <div class="set-row hk-row" data-hk="up">
@@ -722,7 +733,7 @@ function renderHero() {
   hero.classList.toggle('empty', !f.hasAudio);
   $('#hero-sub').textContent = t(!f.hasAudio ? 'Spielt gerade keinen Ton ab – das Rad wirkt, sobald Ton läuft.'
     : f.muted ? 'Stummgeschaltet' : (f.active ? 'Spielt gerade Ton ab' : 'Bereit'));
-  $('#hero-meter').style.width = (f.hasAudio && !f.muted ? Math.round(Math.sqrt(f.peak) * 100) : 0) + '%';
+  if (DEMO) setLevel('@focus', f.hasAudio && !f.muted ? f.peak : 0);
   if (!held('@focus')) {
     setRange($('#hero-range'), f.volume);
     $('#hero-value').innerHTML = f.hasAudio ? `${f.volume}<small>%</small>` : '–';
@@ -743,9 +754,9 @@ function renderSystem() {
   if (!held('@master')) { setRange(r, m.volume); $('#sys-value').textContent = m.volume + ' %'; }
   $('#st-master').innerHTML = `${m.volume}<small>%</small>`;
   $('#st-bar').style.width = m.volume + '%';
-  const on = state.hook && state.settings.intercept;
+  const on = state.hook && (state.settings.intercept || state.settings.muteKey);
   $('#st-dot').classList.toggle('off', !on);
-  $('#st-hook').textContent = t(on ? 'Lautstärkerad aktiv' : 'Lautstärkerad aus');
+  $('#st-hook').textContent = t(on ? 'Lautstärketasten aktiv' : 'Lautstärketasten aus');
   renderOutput();
 }
 
@@ -823,7 +834,8 @@ function updateRow(el, a) {
   const nameHtml = `<span>${esc(a.name)}</span>${a.focused ? `<span class="tag">${t('Fokus')}</span>` : ''}`;
   if (nameEl.dataset.h !== nameHtml) { nameEl.innerHTML = nameHtml; nameEl.dataset.h = nameHtml; }
   el.querySelector('.status').textContent = t(a.muted ? 'Stumm' : (a.active ? 'Spielt' : 'Ruhig'));
-  el.querySelector('.meter i').style.width = (a.muted ? 0 : Math.round(Math.sqrt(a.peak) * 100)) + '%';
+  meterEls[a.key] = el.querySelector('.meter i');
+  if (DEMO) setLevel(a.key, a.muted ? 0 : a.peak);
   el.classList.toggle('focused', a.focused);
   el.querySelector('input').setAttribute('aria-label', t('Lautstärke') + ' ' + a.name);
   if (!held(a.key)) {
@@ -845,7 +857,7 @@ function renderApps() {
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
     updateRow(el, a);
   });
-  existing.forEach(el => el.remove());
+  existing.forEach(el => { delete meterEls[el.dataset.key]; delete levelTarget[el.dataset.key]; el.remove(); });
   $('#badge-mixer').textContent = apps.length;
 }
 
@@ -966,6 +978,7 @@ function demoState() {
   return {
     lang, version: '1.0.0', hook: true, capture: null, run: 'demo',
     update: demoUpdate(),
+    ownKeyApps: [{key:'vlc', name:'VLC media player'}],
     focus: {name:'Spotify', icon:-1, hasAudio:true, volume:45, muted:false, peak:wave(0, .8), active:true},
     master: {volume:100, muted:false, available:true, device: de ? 'Lautsprecher (Realtek Audio)' : 'Speakers (Realtek Audio)', corrections:0},
     devices: demoDevices.map(d => ({...d, name: de ? d.name : d.name.replace('Lautsprecher', 'Speakers').replace('Kopfhörer', 'Headphones')})),
@@ -1023,9 +1036,11 @@ function renderHotkeys() {
     row.querySelector('.hk-keys').innerHTML = capturing
       ? `<span class="hk-capture">${esc(t('Drücke jetzt die Tasten … (Esc bricht ab)'))}</span>`
       : hk ? comboHtml(hk) : `<span class="hk-unset">${esc(t('Nicht belegt'))}</span>`;
-    const err = capturing && cap.error;
-    row.querySelector('.hk-err').textContent = !err ? '' : t(err === 'volume'
-      ? 'Diese Taste ist schon die Lautstärketaste.' : 'Bitte mit Strg, Alt, Shift oder Win kombinieren.');
+    const err = capturing && cap.error, warn = !capturing && hk && hk.typing;
+    const msg = row.querySelector('.hk-err');
+    msg.classList.toggle('warn', !!warn);
+    msg.textContent = err ? t('Diese Taste ist schon die Lautstärketaste.')
+      : warn ? t('Hinweis: Diese Taste funktioniert dann in anderen Programmen nicht mehr.') : '';
     const set = row.querySelector('.hk-set');
     set.textContent = t(capturing ? 'Abbrechen' : hk ? 'Ändern' : 'Festlegen');
     set.classList.toggle('primary', !!capturing);
@@ -1132,9 +1147,55 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#upd-modal').classList.contains('show') && !$('#upd-later').disabled) $('#upd-later').click();
 });
 
+// ---------- Live level meters ----------
+// Peaks are fetched ~30 times per second; drawing runs every frame with fast attack and smooth release.
+const levelTarget = {}, levelShown = {}, meterEls = {};
+function setLevel(k, peak) { levelTarget[k] = Math.sqrt(Math.max(0, Math.min(1, +peak || 0))); }
+let lastFrame = performance.now();
+function drawLevels(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  for (const k in levelTarget) {
+    const target = levelTarget[k], cur = levelShown[k] || 0;
+    const v = target > cur ? cur + (target - cur) * Math.min(1, dt * 35) : Math.max(target, cur - dt * 1.4);
+    if (Math.abs(v - cur) < 0.0005 && levelShown[k] !== undefined) continue;
+    levelShown[k] = v;
+    const el = k === '@focus' ? $('#hero-meter') : meterEls[k];
+    if (el) el.style.transform = `scaleX(${v.toFixed(4)})`;
+  }
+  requestAnimationFrame(drawLevels);
+}
+requestAnimationFrame(drawLevels);
+async function pollLevels() {
+  if (!DEMO && !ended && state && !document.hidden) {
+    try {
+      const l = await api('/api/levels');
+      for (const k in l) setLevel(k, l[k]);
+    } catch (e) {}
+  }
+  setTimeout(pollLevels, document.hidden ? 500 : 33);
+}
+
+// ---------- Apps that handle the volume keys themselves ----------
+let lastOwn = '';
+function renderOwnApps() {
+  const list = state.ownKeyApps || [], sig = JSON.stringify([list, lang]);
+  if (sig === lastOwn) return;
+  lastOwn = sig;
+  $('#own-row').hidden = !list.length;
+  $('#own-apps').innerHTML = list.map(a => `<span class="own-chip">${esc(a.name)}<button data-key="${esc(a.key)}" title="${esc(t('Wieder vom Mixer steuern lassen'))}" aria-label="${esc(t('Wieder vom Mixer steuern lassen'))}">${svg('i-x')}</button></span>`).join('');
+}
+$('#own-apps').addEventListener('click', e => {
+  const b = e.target.closest('button[data-key]');
+  if (!b || !state) return;
+  state.ownKeyApps = (state.ownKeyApps || []).filter(a => a.key !== b.dataset.key);
+  renderOwnApps();
+  api('/api/ownkeys/remove', {key: b.dataset.key}).catch(() => {});
+});
+
 // ---------- Polling ----------
 function render() {
-  renderHero(); renderSystem(); renderApps(); renderLog(); renderSettings(false); renderHotkeys(); renderUpdate();
+  renderHero(); renderSystem(); renderApps(); renderLog(); renderSettings(false); renderHotkeys(); renderUpdate(); renderOwnApps();
   $('#version').textContent = state.version || '';
 }
 async function poll() {
@@ -1155,6 +1216,7 @@ async function poll() {
 }
 translateDom();
 poll();
+pollLevels();
 </script>
 </body>
 </html>

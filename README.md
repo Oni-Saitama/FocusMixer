@@ -1,7 +1,7 @@
 <h1 align="center">Focus Mixer</h1>
 
 <p align="center">
-  <b>Your keyboard's volume wheel controls only the app in the foreground – Windows stays at 100 %.</b><br><br>
+  <b>Your keyboard's volume wheel or volume keys control only the app in the foreground – Windows stays at 100 %.</b><br><br>
   <a href="https://github.com/Oni-Saitama/FocusMixer/releases/latest/download/FocusMixer.exe"><b>⬇ Download FocusMixer.exe</b></a>
   · <a href="https://github.com/Oni-Saitama/FocusMixer/releases">All releases</a>
 </p>
@@ -20,12 +20,14 @@ No volume wheel? Assign any key combination instead.
 
 - 🎚️ **Per-app volume from the wheel** – the volume keys are caught and applied to the app in the foreground.
 - 🔒 **Windows stays at 100 %** – if anything changes the master volume, it is reset right away (can be turned off).
-- ⌨️ **Custom shortcuts** for louder, quieter and mute – any key combination, even F13–F24 or media keys. One step size for wheel and keys.
+- ⌨️ **Volume wheel or volume keys** – a wheel and louder/quieter keys (e.g. Fn + F11/F12) work the same way.
+- 🎹 **Custom shortcuts** for louder, quieter and mute – a single key (e.g. F8) or any combination. One step size for wheel, keys and shortcuts.
+- 🎬 **Players with their own volume keys** (e.g. VLC) are detected automatically, so the volume never changes twice.
 - 🎧 **Switch the output device** from the sidebar – speakers, headphones or monitor in one click.
 - 💬 **On-screen overlay** with app name, icon and volume – on the monitor the app is on, never steals focus.
 - 🧩 **Multi-process apps just work** – Chrome, Edge, Firefox, Discord, Spotify, Store apps and games started from launchers are controlled as one app.
 - 🔇 **Mute key** mutes only the app in the foreground (optional).
-- 🖥️ **Modern mixer window** with every app playing sound, live level meters and an activity history.
+- 🖥️ **Modern mixer window** with every app playing sound, real-time level meters and an activity history.
 - 🔄 **Automatic updates** – checks GitHub at startup and installs a new version with one click.
 - 🚀 **Autostart** and tray icon.
 - 🌍 **12 languages:** English, Deutsch, Français, Español, Italiano, Português, Nederlands, Polski, Türkçe, Русский, 日本語, 简体中文 – follows the Windows language automatically.
@@ -96,9 +98,10 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Setting | Default | Description |
 |---|---|---|
 | Step size | 5 % | 1, 2, 5 or 10 % per wheel notch or key press |
-| Volume wheel controls the focused app | on | Catch the volume keys and apply them to the app in the foreground |
+| Louder/quieter controls the focused app | on | Volume wheel or louder/quieter keys change only the app in the foreground |
 | Mute key mutes the app | on | Otherwise the mute key stays with Windows |
-| Shortcuts | not set | Louder, quieter, mute on/off |
+| Shortcuts | not set | Louder, quieter, mute on/off – a single key or a combination |
+| Apps with their own control | – | Detected apps (e.g. VLC) that handle the volume keys themselves; remove one to let the mixer control it again |
 | Keep Windows volume at 100 % | on | Resets the master volume whenever it changes |
 | Start with Windows | off | Starts hidden in the tray |
 | Open window when the program starts | on | Never opens when started with Windows |
@@ -112,6 +115,7 @@ Settings are stored in `%APPDATA%\FocusMixer\settings.json`.
 
 - **Apps running as administrator:** Windows does not let a normal program catch keys while an elevated window is in front. Run Focus Mixer as administrator too if you need that.
 - **Keyboard software:** Some vendor tools (e.g. Corsair iCUE, Logitech G HUB) handle the wheel themselves. Set the wheel to the standard volume keys there.
+- **Players that read the volume keys themselves** (e.g. VLC) get them in a way no program can block. Focus Mixer notices this after the first notch and leaves the volume of that app to the app itself. Custom shortcuts still work for it.
 - **Browsers:** all windows and tabs of one browser share one volume, because Windows sees them as one app.
 - An app appears only once it has opened an audio stream (that is how Windows works).
 

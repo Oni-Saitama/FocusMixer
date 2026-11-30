@@ -114,6 +114,9 @@ namespace FocusMixer
                         Autostart.Set(true);
                     }
                 }
+                using (var a = Registry.CurrentUser.OpenSubKey(Autostart.ApprovedKey, true))
+                    if (a != null && a.GetValue(oldName) != null) a.DeleteValue(oldName, false);
+                Autostart.Repair();
             }
             catch (Exception ex) { Program.Log("Migration: " + ex.Message); }
         }
@@ -171,6 +174,8 @@ namespace FocusMixer
         public string HkDown { get; set; }
         public string HkMute { get; set; }
         public bool CheckUpdates { get; set; }
+        /// <summary>Apps (exe path, lower case) that react to the volume keys themselves, e.g. VLC.</summary>
+        public List<string> OwnKeyApps { get; set; }
 
         public static readonly string[] OsdPositions = { "top", "center", "bottom" };
         static readonly object sync = new object();
@@ -180,6 +185,7 @@ namespace FocusMixer
             Step = 5; Intercept = true; MuteKey = true; KeepMaster = true;
             Osd = true; OsdPos = "bottom"; OpenOnStart = true; Language = "auto";
             HkUp = ""; HkDown = ""; HkMute = ""; CheckUpdates = true;
+            OwnKeyApps = new List<string>();
         }
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.json"); } }
@@ -202,6 +208,7 @@ namespace FocusMixer
                         if (Array.IndexOf(OsdPositions, s.OsdPos) < 0) s.OsdPos = "bottom";
                         if (!L.IsValid(s.Language)) s.Language = "auto";
                         if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;
+                        if (s.OwnKeyApps == null) s.OwnKeyApps = new List<string>();
                         L.Set(s.Language);
                         return s;
                     }
@@ -235,6 +242,9 @@ namespace FocusMixer
     static class Autostart
     {
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        // Where Task Manager stores "enabled/disabled" for startup apps. Current Windows 11 builds
+        // skip a Run entry that has no value here, so it is written together with the Run entry.
+        public const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
         const string ValueName = "FocusMixer";
         static bool? cached;
 
@@ -246,8 +256,15 @@ namespace FocusMixer
                 {
                     try
                     {
+                        bool run, disabled = false;
                         using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
-                            cached = k != null && k.GetValue(ValueName) != null;
+                            run = k != null && k.GetValue(ValueName) != null;
+                        using (var a = Registry.CurrentUser.OpenSubKey(ApprovedKey))
+                        {
+                            var b = a != null ? a.GetValue(ValueName) as byte[] : null;
+                            disabled = b != null && b.Length > 0 && (b[0] & 1) == 1; // 03 = turned off in Task Manager
+                        }
+                        cached = run && !disabled;
                     }
                     catch { cached = false; }
                 }
@@ -264,9 +281,29 @@ namespace FocusMixer
                     if (on) k.SetValue(ValueName, "\"" + Application.ExecutablePath + "\" --tray");
                     else k.DeleteValue(ValueName, false);
                 }
+                using (var a = Registry.CurrentUser.CreateSubKey(ApprovedKey))
+                {
+                    if (on) a.SetValue(ValueName, new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+                    else a.DeleteValue(ValueName, false);
+                }
             }
             catch (Exception ex) { Program.Log("Autostart: " + ex.Message); }
             cached = null;
+        }
+
+        /// <summary>Repairs entries written by 1.0.0/1.0.1, which lacked the approval value.</summary>
+        public static void Repair()
+        {
+            try
+            {
+                bool run, hasApproval;
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
+                    run = k != null && k.GetValue(ValueName) != null;
+                using (var a = Registry.CurrentUser.OpenSubKey(ApprovedKey))
+                    hasApproval = a != null && a.GetValue(ValueName) != null;
+                if (run && !hasApproval) Set(true);
+            }
+            catch (Exception ex) { Program.Log("Autostart repair: " + ex.Message); }
         }
 
         /// <summary>Keeps the autostart entry pointing at this exe.</summary>

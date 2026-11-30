@@ -41,8 +41,8 @@ namespace FocusMixer
             return vk == Native.VK_VOLUME_UP || vk == Native.VK_VOLUME_DOWN || vk == Native.VK_VOLUME_MUTE;
         }
 
-        /// <summary>Keys that may be used without Ctrl/Alt/Shift/Win because nobody needs them for typing.</summary>
-        public static bool AllowedWithoutModifier(int vk)
+        /// <summary>Keys nobody needs for typing, so binding them alone costs nothing.</summary>
+        public static bool FreeKey(int vk)
         {
             return (vk >= 0x7C && vk <= 0x87)      // F13–F24
                 || vk == 0x13 || vk == 0x91        // Pause, Scroll Lock
@@ -90,7 +90,11 @@ namespace FocusMixer
         {
             int vk, mods;
             if (!TryParse(s, out vk, out mods)) return null;
-            return new Dictionary<string, object> { { "vk", vk }, { "mods", mods }, { "name", KeyName(vk) } };
+            return new Dictionary<string, object> {
+                { "vk", vk }, { "mods", mods }, { "name", KeyName(vk) },
+                // a single typing key (letter, F5, arrow …) is swallowed everywhere -> the UI shows a warning
+                { "typing", mods == 0 && !FreeKey(vk) }
+            };
         }
     }
 }
