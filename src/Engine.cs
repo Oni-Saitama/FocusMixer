@@ -232,7 +232,7 @@ namespace FocusMixer
                 : ((curPct + step - 1) / step) * step - step;
             np = Math.Max(0, Math.Min(100, np));
             SetVol(matched, np / 100f);
-            if (vk == Native.VK_VOLUME_UP && muted) { SetMute(matched, false); muted = false; }
+            if (muted && settings.UnmuteOnChange) { SetMute(matched, false); muted = false; }
             AddLog(key, info.Name, info.IconId, kind, curPct, np, muted);
             app.ShowOsd(info.IconId, info.Name, np, muted, null, hwnd, false);
             KeepValue(matched, np);
@@ -242,13 +242,18 @@ namespace FocusMixer
         /// Some players (e.g. VLC) mirror their session volume into their own volume control and
         /// write it back slightly changed. Re-apply our value once, so only Focus Mixer decides.
         /// </summary>
+        int keepGen;
+
         void KeepValue(List<SessionRef> sessions, int pct)
         {
+            int gen = Interlocked.Increment(ref keepGen);
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 Thread.Sleep(300);
                 queue.Add(() =>
                 {
+                    // a newer change came in meanwhile: re-applying this older value would make the volume jump back
+                    if (gen != Volatile.Read(ref keepGen)) return;
                     float v; bool m;
                     try { Read(sessions, out v, out m); } catch { return; }
                     if (Pct(v) != pct) SetVol(sessions, pct / 100f);
@@ -341,6 +346,7 @@ namespace FocusMixer
             if (levelGroups != null)
                 foreach (var g in levelGroups) d[g.Key] = LiveLevel(g.Sessions);
             d["@focus"] = levelFocus != null && levelFocus.Count > 0 ? LiveLevel(levelFocus) : 0.0;
+            d["@v"] = changes; // the UI reloads the full state as soon as this moves
             return d;
         }
 
@@ -362,6 +368,7 @@ namespace FocusMixer
             pct = Math.Max(0, Math.Min(100, pct));
             float v; bool m;
             Read(sessions, out v, out m);
+            Interlocked.Increment(ref keepGen); // a pending re-apply from the wheel must not undo this
             SetVol(sessions, pct / 100f);
             AddLog(logKey, name, icon, "ui", Pct(v), pct, m);
             return true;
@@ -607,14 +614,18 @@ namespace FocusMixer
             r.Vol.GetMute(out m);
         }
 
+        int changes;
+
         void SetVol(List<SessionRef> l, float v)
         {
             foreach (var s in l) s.Vol.SetMasterVolume(v, ref ctx);
+            Interlocked.Increment(ref changes);
         }
 
         void SetMute(List<SessionRef> l, bool m)
         {
             foreach (var s in l) s.Vol.SetMute(m, ref ctx);
+            Interlocked.Increment(ref changes);
         }
 
         static double Peak(List<SessionRef> l)

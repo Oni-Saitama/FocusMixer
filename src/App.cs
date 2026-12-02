@@ -413,6 +413,7 @@ namespace FocusMixer
             if (d.TryGetValue("step", out v)) { int s = Convert.ToInt32(v); if (s >= 1 && s <= 25) Cfg.Step = s; }
             if (d.TryGetValue("intercept", out v)) Cfg.Intercept = Convert.ToBoolean(v);
             if (d.TryGetValue("muteKey", out v)) Cfg.MuteKey = Convert.ToBoolean(v);
+            if (d.TryGetValue("unmute", out v)) Cfg.UnmuteOnChange = Convert.ToBoolean(v);
             if (d.TryGetValue("keepMaster", out v)) Cfg.KeepMaster = Convert.ToBoolean(v);
             if (d.TryGetValue("osd", out v)) Cfg.Osd = Convert.ToBoolean(v);
             if (d.TryGetValue("openOnStart", out v)) Cfg.OpenOnStart = Convert.ToBoolean(v);

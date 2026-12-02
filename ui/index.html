@@ -51,8 +51,6 @@ svg{flex:none}
 .nav-item.active{background:var(--accent-soft);border-color:rgba(98,227,192,.26);color:var(--text)}
 .nav-item.active .ico{color:var(--accent)}
 .nav-item .label{flex:1;font-size:12px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
-.badge{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
-.nav-item.active .badge{background:var(--accent);color:var(--accent-ink)}
 .sep{height:1px;background:var(--line);margin:12px 10px}
 .spacer{flex:1}
 .status-card{position:relative;padding:18px 16px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.035));border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.22)}
@@ -284,7 +282,6 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
   .brand .txt,.nav-item .label,.status-card{display:none}
   .brand{justify-content:center;padding:2px 0 22px}
   .nav-item{justify-content:center;position:relative;padding:12px 0}
-  .nav-item .badge{position:absolute;top:2px;right:6px;min-width:18px;height:18px;font-size:10px;padding:0 5px}
   main{padding:26px 18px 40px}
   .app-row{grid-template-columns:36px 1fr 52px 38px}
   .app-row input{grid-column:1/-1;grid-row:2}
@@ -341,13 +338,13 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
     </div>
 
     <nav class="nav" aria-label="Bereiche">
-      <button class="nav-item active" data-page="mixer"><svg class="ico"><use href="#i-mixer"/></svg><span class="label">Mixer</span><span class="badge" id="badge-mixer">0</span></button>
-      <button class="nav-item" data-page="log"><svg class="ico"><use href="#i-activity"/></svg><span class="label">Aktivität</span><span class="badge" id="badge-log">0</span></button>
-      <button class="nav-item" data-page="settings"><svg class="ico"><use href="#i-settings"/></svg><span class="label">Einstellungen</span><span class="badge" id="badge-settings">7</span></button>
+      <button class="nav-item active" data-page="mixer"><svg class="ico"><use href="#i-mixer"/></svg><span class="label">Mixer</span></button>
+      <button class="nav-item" data-page="log"><svg class="ico"><use href="#i-activity"/></svg><span class="label">Aktivität</span></button>
+      <button class="nav-item" data-page="settings"><svg class="ico"><use href="#i-settings"/></svg><span class="label">Einstellungen</span></button>
     </nav>
     <div class="sep"></div>
     <nav class="nav">
-      <button class="nav-item" data-page="info"><svg class="ico"><use href="#i-info"/></svg><span class="label">Info</span><span class="badge">?</span></button>
+      <button class="nav-item" data-page="info"><svg class="ico"><use href="#i-info"/></svg><span class="label">Info</span></button>
     </nav>
 
     <div class="spacer"></div>
@@ -441,6 +438,10 @@ html.demo *,html.demo *::before,html.demo *::after{animation:none !important;tra
         <div class="set-row">
           <div class="txt"><div class="t">Stummtaste schaltet die App stumm</div><div class="d">Sonst bleibt die Stummtaste bei Windows.</div></div>
           <button class="toggle" data-setting="muteKey" role="switch" aria-label="Stummtaste schaltet die App stumm"></button>
+        </div>
+        <div class="set-row">
+          <div class="txt"><div class="t">Lauter/Leiser hebt die Stummschaltung auf</div><div class="d">Sonst bleibt eine stummgeschaltete App stumm, bis du sie selbst wieder einschaltest.</div></div>
+          <button class="toggle" data-setting="unmute" role="switch" aria-label="Lauter/Leiser hebt die Stummschaltung auf"></button>
         </div>
         <div class="card-sub"><b><svg class="ico"><use href="#i-keyboard"/></svg>Tastenkürzel</b><span>Für Tastaturen ohne Lautstärkerad – wirken immer auf die App im Vordergrund.</span></div>
         <div class="set-row hk-row" data-hk="up">
@@ -851,14 +852,12 @@ function renderApps() {
     updateRow(el, a);
   });
   existing.forEach(el => { delete meterEls[el.dataset.key]; delete levelTarget[el.dataset.key]; el.remove(); });
-  $('#badge-mixer').textContent = apps.length;
 }
 
 // ---------- Activity ----------
 let lastLog = '';
 function renderLog() {
   const log = state.log, sig = JSON.stringify(log);
-  $('#badge-log').textContent = log.length;
   if (sig === lastLog) return;
   lastLog = sig;
   $('#log').style.display = log.length ? '' : 'none';
@@ -910,8 +909,6 @@ function renderSettings(force) {
   });
   const ls = $('#lang-select');
   if ((force || !held('set:language')) && document.activeElement !== ls && ls.value !== s.language) ls.value = s.language;
-  const active = ['intercept','muteKey','keepMaster','autostart','openOnStart','osd'].filter(k => s[k]).length;
-  $('#badge-settings').textContent = active;
 }
 $('#osd-test').addEventListener('click', () => api('/api/osd-test', {}).catch(()=>{}));
 
@@ -986,7 +983,7 @@ function demoState() {
       {time:'20:38:52', name: de ? 'Mein Spiel' : 'My Game', icon:-4, kind:'mute', from:70, to:70, muted:true},
       {time:'20:35:10', name:'Discord', icon:-2, kind:'ui', from:65, to:80, muted:false}
     ],
-    settings: {step:5, intercept:true, muteKey:true, keepMaster:true, osd:true, osdPos:'bottom', openOnStart:true, autostart:true, checkUpdates:true, language: demoLang ? lang : 'auto',
+    settings: {step:5, intercept:true, muteKey:true, unmute:true, keepMaster:true, osd:true, osdPos:'bottom', openOnStart:true, autostart:true, checkUpdates:true, language: demoLang ? lang : 'auto',
       hotkeys: {up: {vk:0x26, mods:3}, down: {vk:0x28, mods:3}, mute: null}}
   };
 }
@@ -1162,6 +1159,9 @@ async function pollLevels() {
   if (!DEMO && !ended && state && !document.hidden) {
     try {
       const l = await api('/api/levels');
+      // a volume was changed (wheel, keys, shortcut): fetch the new state now instead of waiting for the next poll
+      if (lastChange !== undefined && l['@v'] !== lastChange) poll();
+      lastChange = l['@v']; delete l['@v'];
       for (const k in l) setLevel(k, l[k]);
     } catch (e) {}
   }
@@ -1174,8 +1174,11 @@ function render() {
   $('#version').textContent = state.version || '';
   $('#brand-ver').textContent = state.version ? 'v' + state.version : '';
 }
+let pollTimer, polling = false, pollAgain = false, lastChange;
 async function poll() {
   if (ended) return;
+  if (polling) { pollAgain = true; return; }
+  polling = true; clearTimeout(pollTimer);
   try {
     const next = await api('/api/state');
     // The mixer was restarted (e.g. after an update): reload so UI and icons match
@@ -1188,7 +1191,9 @@ async function poll() {
   } catch (e) {
     if (++fails > 3) $('#offline').classList.add('show');
   }
-  setTimeout(poll, document.hidden ? 1500 : 300);
+  polling = false;
+  pollTimer = setTimeout(poll, pollAgain ? 0 : document.hidden ? 1500 : 300);
+  pollAgain = false;
 }
 translateDom();
 poll();

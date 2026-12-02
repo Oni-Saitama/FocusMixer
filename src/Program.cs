@@ -165,6 +165,7 @@ namespace FocusMixer
         public int Step { get; set; }
         public bool Intercept { get; set; }
         public bool MuteKey { get; set; }
+        public bool UnmuteOnChange { get; set; }
         public bool KeepMaster { get; set; }
         public bool Osd { get; set; }
         public string OsdPos { get; set; }
@@ -180,7 +181,7 @@ namespace FocusMixer
 
         public Settings()
         {
-            Step = 5; Intercept = true; MuteKey = true; KeepMaster = true;
+            Step = 5; Intercept = true; MuteKey = true; UnmuteOnChange = true; KeepMaster = true;
             Osd = true; OsdPos = "bottom"; OpenOnStart = true; Language = "auto";
             HkUp = ""; HkDown = ""; HkMute = ""; CheckUpdates = true;
         }
@@ -204,7 +205,9 @@ namespace FocusMixer
                         else if (s.OsdPos == "unten") s.OsdPos = "bottom";
                         if (Array.IndexOf(OsdPositions, s.OsdPos) < 0) s.OsdPos = "bottom";
                         if (!L.IsValid(s.Language)) s.Language = "auto";
-                        if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;                        L.Set(s.Language);
+                        if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;
+                        if (!json.Contains("\"UnmuteOnChange\"")) s.UnmuteOnChange = true;
+                        L.Set(s.Language);
                         return s;
                     }
                 }
@@ -225,7 +228,7 @@ namespace FocusMixer
         public Dictionary<string, object> ToDict()
         {
             return new Dictionary<string, object> {
-                { "step", Step }, { "intercept", Intercept }, { "muteKey", MuteKey },
+                { "step", Step }, { "intercept", Intercept }, { "muteKey", MuteKey }, { "unmute", UnmuteOnChange },
                 { "keepMaster", KeepMaster }, { "osd", Osd }, { "osdPos", OsdPos },
                 { "openOnStart", OpenOnStart }, { "autostart", Autostart.Enabled }, { "language", Language },
                 { "checkUpdates", CheckUpdates },

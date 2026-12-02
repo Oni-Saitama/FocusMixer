@@ -160,7 +160,9 @@ window.FM_I18N = {
     /*148 */ 'Lauter/Leiser steuert die fokussierte App',
     /*149 */ 'Rad oder Tasten ändern nur die App im Vordergrund, nicht mehr die Windows-Lautstärke.',
     /*150 */ 'Lautstärketasten aktiv',
-    /*151 */ 'Lautstärketasten aus'
+    /*151 */ 'Lautstärketasten aus',
+    /*152 */ 'Lauter/Leiser hebt die Stummschaltung auf',
+    /*153 */ 'Sonst bleibt eine stummgeschaltete App stumm, bis du sie selbst wieder einschaltest.'
   ],
 
   langs: {
@@ -260,7 +262,9 @@ window.FM_I18N = {
       148: 'Louder/quieter controls the focused app',
       149: 'The wheel or keys change only the app in the foreground, no longer the Windows volume.',
       150: 'Volume keys active',
-      151: 'Volume keys off'
+      151: 'Volume keys off',
+      152: 'Louder/quieter unmutes the app',
+      153: 'Otherwise a muted app stays muted until you unmute it yourself.'
     } },
 
     fr: { name: 'Français', t: {
@@ -357,7 +361,9 @@ window.FM_I18N = {
       148: 'Plus fort/moins fort contrôle l’application active',
       149: 'La molette ou les touches ne changent que l’application au premier plan, plus le volume de Windows.',
       150: 'Touches de volume actives',
-      151: 'Touches de volume désactivées'
+      151: 'Touches de volume désactivées',
+      152: 'Plus fort/moins fort réactive le son',
+      153: 'Sinon, une application en sourdine le reste jusqu’à ce que vous réactiviez le son vous-même.'
     } },
 
     es: { name: 'Español', t: {
@@ -454,7 +460,9 @@ window.FM_I18N = {
       148: 'Subir/bajar controla la app en primer plano',
       149: 'La rueda o las teclas solo cambian la app en primer plano, ya no el volumen de Windows.',
       150: 'Teclas de volumen activas',
-      151: 'Teclas de volumen desactivadas'
+      151: 'Teclas de volumen desactivadas',
+      152: 'Subir/bajar quita el silencio',
+      153: 'Si no, una app silenciada sigue silenciada hasta que tú le quites el silencio.'
     } },
 
     it: { name: 'Italiano', t: {
@@ -551,7 +559,9 @@ window.FM_I18N = {
       148: 'Alza/abbassa controlla l’app in primo piano',
       149: 'La rotella o i tasti cambiano solo l’app in primo piano, non più il volume di Windows.',
       150: 'Tasti del volume attivi',
-      151: 'Tasti del volume disattivati'
+      151: 'Tasti del volume disattivati',
+      152: 'Alza/abbassa riattiva l’audio',
+      153: 'Altrimenti un’app silenziata resta muta finché non riattivi l’audio tu stesso.'
     } },
 
     pt: { name: 'Português', t: {
@@ -648,7 +658,9 @@ window.FM_I18N = {
       148: 'Aumentar/diminuir controla o app em foco',
       149: 'A roda ou as teclas mudam só o app em primeiro plano, não mais o volume do Windows.',
       150: 'Teclas de volume ativas',
-      151: 'Teclas de volume desativadas'
+      151: 'Teclas de volume desativadas',
+      152: 'Aumentar/diminuir tira o mudo',
+      153: 'Caso contrário, um app sem som continua mudo até você reativar o som.'
     } },
 
     nl: { name: 'Nederlands', t: {
@@ -745,7 +757,9 @@ window.FM_I18N = {
       148: 'Harder/zachter bedient de app op de voorgrond',
       149: 'Het wiel of de toetsen veranderen alleen de app op de voorgrond, niet meer het Windows-volume.',
       150: 'Volumetoetsen actief',
-      151: 'Volumetoetsen uit'
+      151: 'Volumetoetsen uit',
+      152: 'Harder/zachter heft dempen op',
+      153: 'Anders blijft een gedempte app gedempt tot je het geluid zelf weer aanzet.'
     } },
 
     pl: { name: 'Polski', t: {
@@ -842,7 +856,9 @@ window.FM_I18N = {
       148: 'Głośniej/ciszej steruje aktywną aplikacją',
       149: 'Pokrętło lub klawisze zmieniają tylko aplikację na pierwszym planie, a nie głośność Windows.',
       150: 'Klawisze głośności aktywne',
-      151: 'Klawisze głośności wyłączone'
+      151: 'Klawisze głośności wyłączone',
+      152: 'Głośniej/ciszej wyłącza wyciszenie',
+      153: 'W przeciwnym razie wyciszona aplikacja pozostaje wyciszona, dopóki sam jej nie włączysz.'
     } },
 
     tr: { name: 'Türkçe', t: {
@@ -939,7 +955,9 @@ window.FM_I18N = {
       148: 'Sesi artır/azalt odaktaki uygulamayı kontrol eder',
       149: 'Tekerlek veya tuşlar yalnızca ön plandaki uygulamayı değiştirir, artık Windows sesini değil.',
       150: 'Ses tuşları etkin',
-      151: 'Ses tuşları kapalı'
+      151: 'Ses tuşları kapalı',
+      152: 'Sesi artır/azalt sessizi kaldırır',
+      153: 'Aksi halde sessize alınan uygulama, sesini kendin açana kadar sessiz kalır.'
     } },
 
     ru: { name: 'Русский', t: {
@@ -1036,7 +1054,9 @@ window.FM_I18N = {
       148: 'Громче/тише управляет активным приложением',
       149: 'Колесо или клавиши меняют только приложение на переднем плане, а не громкость Windows.',
       150: 'Клавиши громкости активны',
-      151: 'Клавиши громкости выключены'
+      151: 'Клавиши громкости выключены',
+      152: 'Громче/тише снимает отключение звука',
+      153: 'Иначе приложение без звука остаётся беззвучным, пока вы сами не включите звук.'
     } },
 
     ja: { name: '日本語', t: {
@@ -1133,7 +1153,9 @@ window.FM_I18N = {
       148: '音量の上げ下げで前面のアプリを操作',
       149: 'ホイールやキーは前面のアプリだけを変更し、Windows の音量は変えません。',
       150: '音量キー有効',
-      151: '音量キー無効'
+      151: '音量キー無効',
+      152: '音量の上げ下げでミュートを解除',
+      153: 'オフにすると、ミュートしたアプリは自分で解除するまでミュートのままです。'
     } },
 
     zh: { name: '简体中文', t: {
@@ -1230,7 +1252,9 @@ window.FM_I18N = {
       148: '音量加/减控制前台应用',
       149: '滚轮或按键只改变前台应用的音量，不再改变 Windows 音量。',
       150: '音量键已启用',
-      151: '音量键已关闭'
+      151: '音量键已关闭',
+      152: '音量加/减会取消静音',
+      153: '否则已静音的应用会保持静音，直到你手动取消静音。'
     } }
   }
 };
