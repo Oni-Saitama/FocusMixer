@@ -99,6 +99,7 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Step size | 5 % | 1, 2, 5 or 10 % per wheel notch or key press |
 | Louder/quieter controls the focused app | on | Volume wheel or louder/quieter keys change only the app in the foreground |
 | Mute key mutes the app | on | Otherwise the mute key stays with Windows |
+| Louder/quieter unmutes the app | on | Otherwise a muted app stays muted until you unmute it yourself |
 | Shortcuts | not set | Louder, quieter, mute on/off – a single key or a combination |
 | Keep Windows volume at 100 % | on | Resets the master volume whenever it changes |
 | Start with Windows | off | Starts hidden in the tray |

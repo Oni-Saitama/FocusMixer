@@ -1,11 +1,13 @@
-## Focus Mixer 1.0.3
+## Focus Mixer 1.0.4
 
 ## Fixes
-- **VLC and other players are controlled by Focus Mixer again.** The automatic "app handles the volume keys itself" detection from 1.0.2 could wrongly mark players like VLC, after which the wheel no longer changed them. It has been removed – louder/quieter now always comes from Focus Mixer only.
-- After each step Focus Mixer checks the value once more and re-applies it if a player shifted it.
+- **Quieter now unmutes a muted app too**, just like louder already did.
+- **The volume no longer jumps back** when you turn the wheel quickly. The extra check for players like VLC from 1.0.3 could re-apply an older value; now it only re-applies the latest one.
+- **Volume changes show up in the window right away** instead of up to a third of a second later.
 
 ## New
-- The app version is shown next to the name in the top-left corner.
+- Setting **Louder/quieter unmutes the app** (on by default). Turn it off to keep a muted app muted until you unmute it yourself.
+- The sidebar no longer shows counters next to the pages.
 
 ## Install
 Focus Mixer offers the update itself – or download `FocusMixer.exe` below.
