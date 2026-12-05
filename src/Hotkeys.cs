@@ -12,7 +12,7 @@ namespace FocusMixer
     static class Hotkeys
     {
         public const int Ctrl = 1, Alt = 2, Shift = 4, Win = 8;
-        public static readonly string[] Actions = { "up", "down", "mute" };
+        public static readonly string[] Actions = { "up", "down", "mute", "device" };
 
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);

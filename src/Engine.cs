@@ -68,7 +68,7 @@ namespace FocusMixer
 
         readonly BlockingCollection<Action> queue = new BlockingCollection<Action>();
         readonly Settings settings;
-        readonly App app;
+        readonly Host app;
         readonly int ownPid = Process.GetCurrentProcess().Id;
         Guid ctx = Guid.NewGuid();
 
@@ -84,7 +84,7 @@ namespace FocusMixer
         Target lastFocus;
         int corrections;
 
-        public Engine(Settings s, App a) { settings = s; app = a; }
+        public Engine(Settings s, Host a) { settings = s; app = a; }
 
         public void Start()
         {
@@ -111,6 +111,18 @@ namespace FocusMixer
             if (!done.Wait(4000)) throw new TimeoutException("Audio thread is not responding");
             if (error != null) throw new Exception(error.Message, error);
             return result;
+        }
+
+        /// <summary>Runs f on the audio thread without blocking the caller (the window's UI thread).</summary>
+        public System.Threading.Tasks.Task<T> CallAsync<T>(Func<T> f)
+        {
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<T>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            queue.Add(() =>
+            {
+                try { tcs.SetResult(f()); }
+                catch (Exception e) { tcs.SetException(e); }
+            });
+            return tcs.Task;
         }
 
         void Loop()
@@ -169,17 +181,13 @@ namespace FocusMixer
 
         IntPtr guiHwnd;
 
-        static bool IsGuiWindow(IntPtr hwnd)
+        /// <summary>The mixer window (or its tray menu) is in front: it must never become the target.</summary>
+        bool IsGuiWindow(IntPtr hwnd)
         {
-            if (hwnd == IntPtr.Zero || Native.ClassName(hwnd) != "Chrome_WidgetWin_1") return false;
-            string title = Native.WindowText(hwnd);
-            return title.StartsWith(Program.Title, StringComparison.Ordinal) || IsLoadingTitle(title);
-        }
-
-        // While loading, the app window is briefly titled after its address, e.g. "127.0.0.1_/"
-        static bool IsLoadingTitle(string title)
-        {
-            return title.StartsWith("127.0.0.1", StringComparison.Ordinal) || title.StartsWith("localhost", StringComparison.OrdinalIgnoreCase);
+            if (hwnd == IntPtr.Zero) return false;
+            uint pid;
+            Native.GetWindowThreadProcessId(hwnd, out pid);
+            return pid == ownPid;
         }
 
         // ------------------------------------------------------------------ Keys
@@ -332,7 +340,9 @@ namespace FocusMixer
             d["capture"] = app.CaptureInfo();
             d["version"] = Program.Version;
             d["run"] = Program.RunId;
-            d["update"] = Updater.State();            return d;
+            d["update"] = Updater.State();
+            if (Demo.On) Demo.Apply(d);
+            return d;
         }
 
         // Sessions from the last State() call, reused for the fast level meters
@@ -347,6 +357,7 @@ namespace FocusMixer
                 foreach (var g in levelGroups) d[g.Key] = LiveLevel(g.Sessions);
             d["@focus"] = levelFocus != null && levelFocus.Count > 0 ? LiveLevel(levelFocus) : 0.0;
             d["@v"] = changes; // the UI reloads the full state as soon as this moves
+            if (Demo.On) Demo.Levels(d);
             return d;
         }
 
@@ -432,7 +443,6 @@ namespace FocusMixer
             string path = Native.ProcessPath((int)pid);
             string exe = path != null ? Path.GetFileName(path) : "";
             if (ShellExes.Contains(exe)) return null;
-            if (IsOwnGui(hwnd, cls, exe)) return null;
 
             if (exe.Equals("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
             {
@@ -453,19 +463,6 @@ namespace FocusMixer
                 }
             }
             return new Target { Pid = (int)pid, Path = path, Exe = exe };
-        }
-
-        static readonly HashSet<string> BrowserExes = new HashSet<string>(new[] { "msedge.exe", "chrome.exe", "brave.exe" }, StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>Never use the mixer's own window (Edge/Chrome app window or browser tab) as the target.</summary>
-        static bool IsOwnGui(IntPtr hwnd, string cls, string exe)
-        {
-            string title = Native.WindowText(hwnd);
-            if (title.StartsWith(Program.Title, StringComparison.Ordinal)) return true;
-            if (cls != "Chrome_WidgetWin_1" || !BrowserExes.Contains(exe)) return false;
-            if (IsLoadingTitle(title)) return true;
-            // Right after opening, don't take any browser window as the target (title may still be empty or incomplete)
-            return (DateTime.UtcNow - Gui.OpenedUtc).TotalSeconds < 4;
         }
 
         static string KeyFor(Target t)
@@ -756,6 +753,24 @@ namespace FocusMixer
             return true;
         }
 
+        /// <summary>Shortcut: switch to the next active output device (alphabetical, like the list in the window).</summary>
+        public void NextOutput(IntPtr hwnd)
+        {
+            queue.Add(() =>
+            {
+                var devs = Devices().Cast<Dictionary<string, object>>().ToList();
+                if (devs.Count == 0)
+                {
+                    app.ShowOsd(0, L.T("Kein Ausgabegerät", "No output device"), -1, false, null, hwnd, false);
+                    return;
+                }
+                var next = devs[(devs.FindIndex(d => (bool)d["default"]) + 1) % devs.Count];
+                if (!SetOutput((string)next["id"])) return;
+                Interlocked.Increment(ref changes); // the window shows the new device right away
+                app.ShowOsd(0, (string)next["name"], -1, false, L.T("Ausgabegerät", "Output device"), hwnd, false);
+            });
+        }
+
         // ------------------------------------------------------------------ App info
 
         AppInfo InfoFor(string path, string exe)
@@ -819,6 +834,11 @@ namespace FocusMixer
         public static byte[] Get(int id)
         {
             lock (sync) return id > 0 && id < store.Count ? store[id] : null;
+        }
+
+        public static int Add(byte[] png)
+        {
+            lock (sync) { store.Add(png); return store.Count - 1; }
         }
 
         public static int FromFile(string path)

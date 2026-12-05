@@ -1,0 +1,402 @@
+<Window
+    x:Class="FocusMixer.Ui.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Focus Mixer">
+
+    <Grid x:Name="Root" Background="{StaticResource FmPageBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar (the window draws into it; caption buttons sit on the right) -->
+        <Grid x:Name="TitleBar" Padding="16,0,0,0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image x:Name="TitleIcon" Width="18" Height="18" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="Focus Mixer" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+        </Grid>
+
+        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Left" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+                        IsPaneToggleButtonVisible="False" OpenPaneLength="272" IsTitleBarAutoPaddingEnabled="False"
+                        AutomationProperties.Name="Bereiche">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Mixer" Tag="mixer" IsSelected="True">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9E9;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Aktivität" Tag="log">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Einstellungen" Tag="settings">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Info" Tag="info">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+
+            <!-- status card at the bottom of the sidebar -->
+            <NavigationView.PaneFooter>
+                <Border Style="{StaticResource FmCard}" Margin="8,8,8,12" Padding="14,12">
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse x:Name="StDot" Width="8" Height="8" Fill="{StaticResource FmAccentBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="StHook" Text="Lautstärketasten aktiv" Style="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <Grid>
+                            <TextBlock Text="Windows" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Bottom" />
+                            <TextBlock x:Name="StMaster" Text="100 %" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Grid x:Name="StTrack" Height="3">
+                            <Border Style="{StaticResource FmMeterTrack}" />
+                            <Border x:Name="StBar" Height="3" CornerRadius="2" Background="{StaticResource FmAccentBrush}" HorizontalAlignment="Left" />
+                        </Grid>
+                        <TextBlock Text="Ausgabegerät" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,6,0,0" />
+                        <DropDownButton x:Name="OutButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        ToolTipService.ToolTip="Ausgabegerät wählen" AutomationProperties.Name="Ausgabegerät wählen">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon x:Name="OutIcon" Glyph="&#xE7F5;" FontSize="16" />
+                                <TextBlock x:Name="OutName" Text="–" TextTrimming="CharacterEllipsis" MaxWidth="170" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout x:Name="OutMenu" Placement="TopEdgeAlignedLeft" />
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </StackPanel>
+                </Border>
+            </NavigationView.PaneFooter>
+
+            <Grid>
+                <!-- ============ MIXER ============ -->
+                <ScrollViewer x:Name="PageMixer">
+                    <StackPanel Padding="36,24,36,36">
+                        <TextBlock Text="Mixer" Style="{StaticResource FmPageTitle}" />
+                        <TextBlock Text="Dreh am Lautstärkerad deiner Tastatur – geändert wird nur die App, die gerade im Vordergrund ist." Style="{StaticResource FmLead}" />
+
+                        <Border Style="{StaticResource FmCard}" Padding="20" Margin="0,16,0,0">
+                            <Grid RowSpacing="16">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="56" Height="56" CornerRadius="12" Background="{StaticResource FmSubtleBrush}">
+                                        <Grid>
+                                            <Image x:Name="HeroImage" Width="32" Height="32" />
+                                            <FontIcon x:Name="HeroGlyph" Glyph="&#xE7C9;" FontSize="22" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Width="7" Height="7" Fill="{StaticResource FmAccentBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="Ziel des Lautstärkerads" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="HeroName" Text="Noch keine App im Fokus" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="HeroSub" Text="Klicke ein Programm an, dann erscheint es hier." Style="{StaticResource FmRowDesc}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" x:Name="HeroValue" Text="–" FontSize="40" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </Grid>
+                                <Grid Grid.Row="1" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider x:Name="HeroSlider" Minimum="0" Maximum="100" StepFrequency="1" VerticalAlignment="Center"
+                                            AutomationProperties.Name="Lautstärke der fokussierten App" />
+                                    <Button Grid.Column="1" x:Name="HeroMute" Style="{StaticResource FmIconButton}"
+                                            ToolTipService.ToolTip="Stummschalten" AutomationProperties.Name="Stummschalten">
+                                        <FontIcon Glyph="&#xE767;" FontSize="16" />
+                                    </Button>
+                                </Grid>
+                                <Grid Grid.Row="2" Height="3">
+                                    <Border Style="{StaticResource FmMeterTrack}" />
+                                    <Border x:Name="HeroMeter" Height="3" CornerRadius="2" Background="{StaticResource FmAccentBrush}" RenderTransformOrigin="0,0.5">
+                                        <Border.RenderTransform><ScaleTransform ScaleX="0" /></Border.RenderTransform>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="Ausgabe" Style="{StaticResource FmSection}" />
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                                <ColumnDefinition Width="48" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7F4;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="Windows-Lautstärke" Style="{StaticResource FmRowTitle}" />
+                                    <Border x:Name="LockChip" Background="{StaticResource FmAccentSoftBrush}" CornerRadius="4" Padding="6,1">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <FontIcon Glyph="&#xE72E;" FontSize="11" />
+                                            <TextBlock Text="Gesperrt" Style="{StaticResource CaptionTextBlockStyle}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="SysDevice" Text="–" Style="{StaticResource FmRowDesc}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Slider Grid.Column="2" x:Name="SysSlider" Minimum="0" Maximum="100" StepFrequency="1" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Windows-Lautstärke" />
+                            <TextBlock Grid.Column="3" x:Name="SysValue" Text="100 %" Style="{StaticResource FmValue}" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <TextBlock Text="Auf 100 % halten" Style="{StaticResource FmRowDesc}" VerticalAlignment="Center" />
+                                <ToggleSwitch Tag="keepMaster" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Windows-Lautstärke auf 100 % halten" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Apps mit Ton" Style="{StaticResource FmSection}" />
+                        <StackPanel x:Name="AppsList" Spacing="4" />
+                        <Border x:Name="AppsEmpty" Style="{StaticResource FmCard}" Padding="20" Visibility="Collapsed">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Gerade keine Audio-Apps" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Sobald ein Programm Ton abspielt, taucht es hier auf." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ============ ACTIVITY ============ -->
+                <ScrollViewer x:Name="PageLog" Visibility="Collapsed">
+                    <StackPanel Padding="36,24,36,36">
+                        <TextBlock Text="Aktivität" Style="{StaticResource FmPageTitle}" />
+                        <TextBlock Text="Die letzten Lautstärke-Änderungen – vom Rad und aus dieser Oberfläche." Style="{StaticResource FmLead}" />
+                        <Grid Margin="0,24,0,8">
+                            <TextBlock Text="Verlauf" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <Button x:Name="ClearLog" HorizontalAlignment="Right">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                    <TextBlock Text="Leeren" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <Border x:Name="LogCard" Style="{StaticResource FmCard}" Padding="0">
+                            <StackPanel x:Name="LogList" />
+                        </Border>
+                        <Border x:Name="LogEmpty" Style="{StaticResource FmCard}" Padding="20">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Noch nichts passiert" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Dreh am Lautstärkerad – jede Änderung landet hier." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ============ SETTINGS ============ -->
+                <ScrollViewer x:Name="PageSettings" Visibility="Collapsed">
+                    <StackPanel Padding="36,24,36,36" Spacing="4">
+                        <TextBlock Text="Einstellungen" Style="{StaticResource FmPageTitle}" />
+                        <TextBlock Text="Werden sofort übernommen und gespeichert." Style="{StaticResource FmLead}" />
+
+                        <TextBlock Text="Lautstärkerad &amp; Tastenkürzel" Style="{StaticResource FmSection}" />
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE9E9;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Schrittweite" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Um wie viel Prozent sich die App pro Raste am Rad oder pro Tastendruck ändert." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="2" Tag="step" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="Schrittweite">
+                                <ComboBoxItem Content="1 %" Tag="1" />
+                                <ComboBoxItem Content="2 %" Tag="2" />
+                                <ComboBoxItem Content="5 %" Tag="5" />
+                                <ComboBoxItem Content="10 %" Tag="10" />
+                            </ComboBox>
+                        </Grid>
+
+                        <StackPanel Margin="0,12,0,4" Spacing="2">
+                            <TextBlock Text="Lautstärkerad &amp; Lautstärketasten" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Ein Lautstärkerad und Lauter-/Leiser-Tasten (z. B. Fn + F11/F12) funktionieren gleich." Style="{StaticResource FmRowDesc}" />
+                        </StackPanel>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE767;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Lauter/Leiser steuert die fokussierte App" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Rad oder Tasten ändern nur die App im Vordergrund, nicht mehr die Windows-Lautstärke." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="intercept" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Lauter/Leiser steuert die fokussierte App" />
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE74F;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Stummtaste schaltet die App stumm" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Sonst bleibt die Stummtaste bei Windows." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="muteKey" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Stummtaste schaltet die App stumm" />
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE994;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Lauter/Leiser hebt die Stummschaltung auf" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Sonst bleibt eine stummgeschaltete App stumm, bis du sie selbst wieder einschaltest." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="unmute" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Lauter/Leiser hebt die Stummschaltung auf" />
+                        </Grid>
+
+                        <StackPanel Margin="0,12,0,4" Spacing="2">
+                            <TextBlock Text="Tastenkürzel" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Für Tastaturen ohne Lautstärkerad – wirken immer auf die App im Vordergrund." Style="{StaticResource FmRowDesc}" />
+                        </StackPanel>
+                        <StackPanel x:Name="HotkeyList" Spacing="4" />
+
+                        <TextBlock Text="Windows" Style="{StaticResource FmSection}" />
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE72E;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Windows-Lautstärke auf 100 % halten" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Wird sie von irgendwo verändert, setzt der Mixer sie sofort zurück." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="keepMaster" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Windows-Lautstärke auf 100 % halten" />
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7E8;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Mit Windows starten" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Startet unsichtbar im Infobereich der Taskleiste." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="autostart" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Mit Windows starten" />
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE737;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Fenster beim Programmstart öffnen" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Beim Autostart bleibt das Fenster immer zu." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="openOnStart" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Fenster beim Programmstart öffnen" />
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE895;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Beim Start nach Updates suchen" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Fragt bei GitHub nach einer neuen Version. Dabei werden keine persönlichen Daten gesendet." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="checkUpdates" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Beim Start nach Updates suchen" />
+                        </Grid>
+
+                        <TextBlock Text="Darstellung" Style="{StaticResource FmSection}" />
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE790;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Design" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Fluent folgt dem hellen oder dunklen Modus und der Akzentfarbe von Windows." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="2" Tag="design" MinWidth="200" VerticalAlignment="Center" AutomationProperties.Name="Design">
+                                <ComboBoxItem Content="Fluent (wie Windows 11)" Tag="fluent" />
+                                <ComboBoxItem Content="Midnight (dunkles Blau)" Tag="midnight" />
+                                <ComboBoxItem Content="Hell" Tag="light" />
+                            </ComboBox>
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE774;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Sprache" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Automatisch folgt der Windows-Sprache." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="2" x:Name="LangBox" Tag="language" MinWidth="200" VerticalAlignment="Center" AutomationProperties.Name="Sprache" />
+                        </Grid>
+
+                        <TextBlock Text="Einblendung" Style="{StaticResource FmSection}" />
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7F4;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Einblendung beim Drehen" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Zeigt kurz App-Name und neue Lautstärke an." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Tag="osd" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Einblendung beim Drehen" />
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE8A0;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Position" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Auf dem Bildschirm der fokussierten App." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="2" Tag="osdPos" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="Position">
+                                <ComboBoxItem Content="Oben" Tag="top" />
+                                <ComboBoxItem Content="Mitte" Tag="center" />
+                                <ComboBoxItem Content="Unten" Tag="bottom" />
+                            </ComboBox>
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7B3;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Vorschau" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Zeigt die Einblendung einmal zur Probe." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" x:Name="OsdTest" Content="Testen" MinWidth="120" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ============ INFO ============ -->
+                <ScrollViewer x:Name="PageInfo" Visibility="Collapsed">
+                    <StackPanel Padding="36,24,36,36" Spacing="4">
+                        <TextBlock Text="So funktioniert's" Style="{StaticResource FmPageTitle}" />
+                        <TextBlock Text="Wie der Lautstärkemixer von Windows – nur direkt am Rad deiner Tastatur." Style="{StaticResource FmLead}" />
+                        <Grid x:Name="Steps" ColumnSpacing="12" Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+
+                        <TextBlock Text="Gut zu wissen" Style="{StaticResource FmSection}" />
+                        <Border Style="{StaticResource FmCard}" Padding="0">
+                            <StackPanel x:Name="Notes" />
+                        </Border>
+
+                        <TextBlock Text="Programm" Style="{StaticResource FmSection}" />
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE895;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock x:Name="VersionText" Text="Version" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock x:Name="UpdStatus" Text="Focus Mixer" Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" x:Name="UpdCheck" MinWidth="120" VerticalAlignment="Center">
+                                <TextBlock x:Name="UpdCheckText" Text="Nach Updates suchen" />
+                            </Button>
+                        </Grid>
+                        <Grid Style="{StaticResource FmSettingCard}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7E8;" Style="{StaticResource FmSettingIcon}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Focus Mixer beenden" Style="{StaticResource FmRowTitle}" />
+                                <TextBlock Text="Das Rad steuert danach wieder die Windows-Lautstärke." Style="{StaticResource FmRowDesc}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" x:Name="QuitButton" Content="Beenden" MinWidth="120" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

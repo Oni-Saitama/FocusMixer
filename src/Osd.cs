@@ -15,7 +15,6 @@ namespace FocusMixer
     /// </summary>
     class OsdWindow : Form
     {
-        static readonly Color Accent = Color.FromArgb(98, 227, 192);
         readonly Timer timer;
         readonly Dictionary<int, Bitmap> icons = new Dictionary<int, Bitmap>();
         Bitmap frame;
@@ -187,41 +186,26 @@ namespace FocusMixer
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
+                var pal = Palette.Current;
                 var rect = new RectangleF(0.5f, 0.5f, W - 1.5f, H - 1.5f);
-                using (var path = Draw.RoundRect(rect, 18 * s))
+                using (var path = Draw.RoundRect(rect, 12 * s))
                 {
-                    using (var bg = new LinearGradientBrush(rect, Color.FromArgb(244, 40, 24, 48), Color.FromArgb(244, 22, 16, 32), 0f))
+                    using (var bg = new SolidBrush(Color.FromArgb(248, pal.Bg)))
                         g.FillPath(bg, path);
-
-                    // soft wine/purple glow
-                    var clip = g.Clip;
-                    g.SetClip(path);
-                    using (var glow = new GraphicsPath())
-                    {
-                        glow.AddEllipse(-W * 0.25f, -H * 1.2f, W * 0.9f, H * 2.6f);
-                        using (var pb = new PathGradientBrush(glow))
-                        {
-                            pb.CenterColor = Color.FromArgb(70, 170, 60, 110);
-                            pb.SurroundColors = new[] { Color.FromArgb(0, 170, 60, 110) };
-                            g.FillPath(pb, glow);
-                        }
-                    }
-                    g.Clip = clip;
-
-                    using (var pen = new Pen(Color.FromArgb(46, 255, 255, 255), Math.Max(1f, s)))
+                    using (var pen = new Pen(pal.Stroke, Math.Max(1f, s)))
                         g.DrawPath(pen, path);
                 }
 
                 float pad = 18 * s;
                 float box = 48 * s;
                 var boxRect = new RectangleF(pad, (H - box) / 2, box, box);
-                using (var bp = Draw.RoundRect(boxRect, 13 * s))
-                using (var bb = new SolidBrush(Color.FromArgb(22, 255, 255, 255)))
+                using (var bp = Draw.RoundRect(boxRect, 8 * s))
+                using (var bb = new SolidBrush(pal.Box))
                     g.FillPath(bb, bp);
                 float isz = 32 * s;
                 var iconRect = new RectangleF(boxRect.X + (box - isz) / 2, boxRect.Y + (box - isz) / 2, isz, isz);
                 if (icon != null) g.DrawImage(icon, iconRect);
-                else DrawSpeaker(g, iconRect, Color.FromArgb(220, 255, 255, 255));
+                else DrawSpeaker(g, iconRect, pal.Text);
 
                 float tx = boxRect.Right + 14 * s;
                 float right = W - pad;
@@ -229,9 +213,9 @@ namespace FocusMixer
                 using (var nameFont = new Font(fam, 15 * s, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var valFont = new Font(fam, 21 * s, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (var noteFont = new Font(fam, 12.5f * s, FontStyle.Regular, GraphicsUnit.Pixel))
-                using (var white = new SolidBrush(Color.FromArgb(245, 242, 248)))
-                using (var dim = new SolidBrush(Color.FromArgb(170, 160, 182)))
-                using (var accent = new SolidBrush(muted ? Color.FromArgb(255, 140, 155) : Accent))
+                using (var white = new SolidBrush(pal.Text))
+                using (var dim = new SolidBrush(pal.Dim))
+                using (var accent = new SolidBrush(muted ? pal.Muted : pal.Accent))
                 {
                     string val = pct < 0 ? "" : (muted ? L.T("Stumm", "Muted") : pct + " %");
                     var valFmt = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
@@ -250,13 +234,13 @@ namespace FocusMixer
                         float by = 52 * s, bh = 6 * s;
                         var track = new RectangleF(tx, by, right - tx, bh);
                         using (var tp = Draw.RoundRect(track, bh / 2))
-                        using (var tb = new SolidBrush(Color.FromArgb(36, 255, 255, 255)))
+                        using (var tb = new SolidBrush(pal.Track))
                             g.FillPath(tb, tp);
                         float fw = track.Width * Math.Max(0, Math.Min(100, pct)) / 100f;
                         if (fw >= bh)
                         {
                             var fill = new RectangleF(tx, by, fw, bh);
-                            Color c = muted ? Color.FromArgb(120, 255, 255, 255) : Accent;
+                            Color c = muted ? pal.Dim : pal.Accent;
                             using (var fp = Draw.RoundRect(fill, bh / 2))
                             using (var fb = new SolidBrush(c))
                                 g.FillPath(fb, fp);
@@ -296,21 +280,21 @@ namespace FocusMixer
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 float s = size / 64f;
+                // the volume wheel: dark tile, knob with a marker, blue level arc around it
                 var rect = new RectangleF(2 * s, 2 * s, 60 * s, 60 * s);
-                using (var path = Draw.RoundRect(rect, 16 * s))
-                using (var br = new LinearGradientBrush(new PointF(0, 0), new PointF(size, size), Color.FromArgb(124, 245, 210), Color.FromArgb(34, 169, 154)))
-                    g.FillPath(br, path);
-                var ink = Color.FromArgb(14, 42, 39);
-                using (var b2 = new SolidBrush(ink))
-                    g.FillPolygon(b2, new[] {
-                        new PointF(14 * s, 26 * s), new PointF(22 * s, 26 * s), new PointF(32 * s, 18 * s),
-                        new PointF(32 * s, 46 * s), new PointF(22 * s, 38 * s), new PointF(14 * s, 38 * s)
-                    });
-                using (var p = new Pen(ink, Math.Max(1.2f, 4 * s)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                {
-                    g.DrawArc(p, 24 * s, 24 * s, 16 * s, 16 * s, -45, 90);
-                    g.DrawArc(p, 16 * s, 16 * s, 32 * s, 32 * s, -45, 90);
-                }
+                using (var path = Draw.RoundRect(rect, 14 * s))
+                using (var tile = new SolidBrush(Color.FromArgb(32, 32, 32)))
+                    g.FillPath(tile, path);
+                var ring = new RectangleF(12 * s, 12 * s, 40 * s, 40 * s);
+                float w = 5 * s;
+                using (var track = new Pen(Color.FromArgb(58, 58, 58), w))
+                    g.DrawEllipse(track, ring);
+                using (var level = new Pen(Color.FromArgb(76, 194, 255), w) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawArc(level, ring, 135, 200);
+                using (var knob = new SolidBrush(Color.FromArgb(51, 51, 51)))
+                    g.FillEllipse(knob, 20 * s, 20 * s, 24 * s, 24 * s);
+                float d = Math.Max(1.5f, 2.6f * s);
+                g.FillEllipse(Brushes.White, 38.3f * s - d, 29 * s - d, 2 * d, 2 * d);
             }
             return b;
         }
@@ -362,6 +346,56 @@ namespace FocusMixer
                 }
                 foreach (var img in images) w.Write(img);
             }
+        }
+    }
+
+    /// <summary>Overlay and tray menu colors for the chosen design, the same as in the window.</summary>
+    class Palette
+    {
+        public Color Bg, Stroke, Text, Dim, Accent, Box, Track, Muted, Hover;
+
+        /// <summary>Set by the host: the design currently chosen in the settings.</summary>
+        public static Func<string> Design = () => "fluent";
+
+        public static Palette Current
+        {
+            get
+            {
+                string d = Design();
+                if (d == "midnight") return Make(0x1E2235, 0x8C96FF, 0x33, 0xFFFFFF, 0xAAB0D0, 0x8B7CF6, 0x262B42, 0x2C3150, 0xFF8C9B, true);
+                if (d == "light") return Make(0xFFFFFF, 0x141E3C, 0x1A, 0x1B1D2E, 0x6F7699, 0x6C5CE7, 0xEFEDFD, 0xE3E4EF, 0xC42B1C, false);
+                // fluent: Windows 11 grays, light or dark like Windows, with the Windows accent color
+                bool dark = WindowsDark();
+                var p = dark
+                    ? Make(0x2B2B2B, 0xFFFFFF, 0x1A, 0xFFFFFF, 0xC5C5C5, 0x4CC2FF, 0x3A3A3A, 0x3A3A3A, 0xFF99A4, true)
+                    : Make(0xFBFBFB, 0x000000, 0x1A, 0x1A1A1A, 0x5F5F5F, 0x005FB8, 0xEDEDED, 0xD6D6D6, 0xC42B1C, false);
+                var a = Ui.Theme.FluentAccent(dark);
+                p.Accent = Color.FromArgb(a.R, a.G, a.B);
+                return p;
+            }
+        }
+
+        static Palette Make(int bg, int stroke, int strokeAlpha, int text, int dim, int accent, int box, int track, int muted, bool dark)
+        {
+            return new Palette
+            {
+                Bg = C(bg), Stroke = Color.FromArgb(strokeAlpha, C(stroke)),
+                Text = C(text), Dim = C(dim), Accent = C(accent),
+                Box = C(box), Track = C(track), Muted = C(muted),
+                Hover = dark ? Color.FromArgb(20, 255, 255, 255) : Color.FromArgb(14, 0, 0, 0)
+            };
+        }
+
+        static Color C(int rgb) { return Color.FromArgb(255, Color.FromArgb(rgb)); }
+
+        public static bool WindowsDark()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                    return k != null && k.GetValue("AppsUseLightTheme") is int v && v == 0;
+            }
+            catch { return false; }
         }
     }
 }

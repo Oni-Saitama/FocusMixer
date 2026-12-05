@@ -5,8 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
-using System.Web.Script.Serialization;
-using System.Windows.Forms;
+using System.Text.Json;
 
 namespace FocusMixer
 {
@@ -27,7 +26,7 @@ namespace FocusMixer
         /// <summary>Raised (on a worker thread) when a newer version was found.</summary>
         public static event Action<string> Found;
 
-        static string ExePath { get { return Application.ExecutablePath; } }
+        static string ExePath { get { return Environment.ProcessPath; } }
         static string OldPath { get { return Path.Combine(Path.GetDirectoryName(ExePath), Path.GetFileNameWithoutExtension(ExePath) + ".old.exe"); } }
         static string NewPath { get { return Path.Combine(Path.GetDirectoryName(ExePath), Path.GetFileNameWithoutExtension(ExePath) + ".update.exe"); } }
         public static string ReleasesUrl { get { return "https://github.com/" + Program.Repo + "/releases"; } }
@@ -71,6 +70,12 @@ namespace FocusMixer
             return req;
         }
 
+        static string Str(JsonElement e, string name)
+        {
+            JsonElement v;
+            return e.TryGetProperty(name, out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        }
+
         static void Check()
         {
             try
@@ -96,30 +101,31 @@ namespace FocusMixer
                     throw;
                 }
 
-                var d = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
-                string tag = d != null ? d["tag_name"] as string : null;
+                var d = JsonDocument.Parse(json).RootElement;
+                string tag = Str(d, "tag_name");
                 Version remote, local;
                 if (tag == null || !Version.TryParse(tag.TrimStart('v', 'V'), out remote) || !Version.TryParse(Program.Version, out local))
                     throw new FormatException("Unexpected release data");
 
                 string asset = null; long size = 0;
-                object[] assets = d.ContainsKey("assets") ? d["assets"] as object[] : null;
-                if (assets != null)
+                JsonElement assets;
+                if (d.TryGetProperty("assets", out assets) && assets.ValueKind == JsonValueKind.Array)
                 {
-                    foreach (var o in assets.OfType<Dictionary<string, object>>())
+                    foreach (var o in assets.EnumerateArray())
                     {
-                        string name = o["name"] as string ?? "";
+                        string name = Str(o, "name") ?? "";
                         if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
-                        string url = o["browser_download_url"] as string;
+                        string url = Str(o, "browser_download_url");
                         if (url == null || !url.StartsWith("https://github.com/" + Program.Repo + "/", StringComparison.OrdinalIgnoreCase)) continue;
-                        asset = url; size = Convert.ToInt64(o["size"]);
+                        JsonElement sz;
+                        asset = url; size = o.TryGetProperty("size", out sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetInt64() : 0;
                         if (name.Equals("FocusMixer.exe", StringComparison.OrdinalIgnoreCase)) break;
                     }
                 }
 
-                string page = d["html_url"] as string;
+                string page = Str(d, "html_url");
                 if (page == null || !page.StartsWith("https://github.com/" + Program.Repo + "/", StringComparison.OrdinalIgnoreCase)) page = ReleasesUrl;
-                string body = d.ContainsKey("body") ? d["body"] as string : null;
+                string body = Str(d, "body");
                 if (body != null && body.Length > 4000) body = body.Substring(0, 4000) + " …";
 
                 bool newer = remote.CompareTo(local) > 0;

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
-using System.Web.Script.Serialization;
-using System.Windows.Forms;
+using Microsoft.UI.Dispatching;
 using Microsoft.Win32;
 
 namespace FocusMixer
@@ -14,10 +14,11 @@ namespace FocusMixer
     {
         public const string Title = "Focus Mixer";
         public const string Repo = "Oni-Saitama/FocusMixer";
-        public const int DefaultPort = 48231;
         public static readonly string Version = typeof(Program).Assembly.GetName().Version.ToString(3);
-        // Icon ids are only valid for one run -> put a run id into icon URLs so the browser cache never mixes them up
+        // Icon ids are only valid for one run
         public static readonly string RunId = DateTime.UtcNow.Ticks.ToString("x");
+        // A second start signals the running instance through this event to open its window
+        public const string ShowEventName = @"Local\FocusMixer_Show";
         public static string DataDir;
         static readonly object logSync = new object();
 
@@ -32,6 +33,7 @@ namespace FocusMixer
             if (args.Length >= 2 && args[0] == "--write-osd-sample")
             {
                 L.Set("en");
+                WinRT.ComWrappersSupport.InitializeComWrappers(); // so the overlay can read the Windows accent color
                 OsdWindow.WriteSample(args[1]);
                 return;
             }
@@ -41,6 +43,8 @@ namespace FocusMixer
             Migration.Run();
             bool trayOnly = args.Contains("--tray");
             bool updated = args.Contains("--updated");
+            Demo.WithUpdate = args.Contains("--demo-update");
+            Demo.On = Demo.WithUpdate || args.Contains("--demo");
 
             bool created;
             using (var mutex = new Mutex(true, @"Local\FocusMixer_Instance", out created))
@@ -53,29 +57,28 @@ namespace FocusMixer
                 }
                 if (!created)
                 {
-                    // Already running: just open the window
-                    int port = ReadPort();
-                    if (port > 0) Gui.Open(port);
+                    // Already running: ask it to open its window
+                    EventWaitHandle show;
+                    if (EventWaitHandle.TryOpenExisting(ShowEventName, out show)) using (show) show.Set();
                     return;
                 }
 
                 Updater.CleanUp();
-                Native.EnableDpiAwareness();
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.ThreadException += (s, e) => Log(e.Exception.ToString());
+                System.Windows.Forms.Application.EnableVisualStyles();
+                System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => Log(Convert.ToString(e.ExceptionObject));
-                Application.Run(new App(trayOnly, updated));
+
+                // single exe: the Windows App SDK files are unpacked next to the .NET runtime, tell it where
+                Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
+                WinRT.ComWrappersSupport.InitializeComWrappers();
+                Microsoft.UI.Xaml.Application.Start(p =>
+                {
+                    SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                    try { new Ui.XamlApp(trayOnly, updated); }
+                    catch (Exception ex) { Log("XAML start: " + ex); throw; }
+                });
                 mutex.ReleaseMutex();
             }
-        }
-
-        public static string PortFile { get { return Path.Combine(DataDir, "port.txt"); } }
-
-        static int ReadPort()
-        {
-            try { return int.Parse(File.ReadAllText(PortFile).Trim()); }
-            catch { return 0; }
         }
 
         public static void Log(string text)
@@ -124,28 +127,7 @@ namespace FocusMixer
 
     static class Gui
     {
-        // When the window was last opened: while it loads, its title is not "Focus Mixer" yet
-        public static DateTime OpenedUtc = DateTime.MinValue;
-
-        public static void Open(int port)
-        {
-            OpenedUtc = DateTime.UtcNow;
-            IntPtr h = Native.FindWindow("Chrome_WidgetWin_1", Program.Title);
-            if (h != IntPtr.Zero)
-            {
-                if (Native.IsIconic(h)) Native.ShowWindow(h, 9);
-                Native.SetForegroundWindow(h);
-                return;
-            }
-            string url = "http://127.0.0.1:" + port + "/";
-            // 1. Edge in app mode (part of Windows 10/11), 2. Chrome/Brave in app mode, 3. default browser
-            foreach (var browser in new[] { "msedge.exe", "chrome.exe", "brave.exe" })
-            {
-                if (TryStart(browser, "--app=" + url + " --window-size=1180,800")) return;
-            }
-            TryStart(url, null);
-        }
-
+        /// <summary>Opens a URL or file with its default program.</summary>
         public static bool TryStart(string file, string args)
         {
             try
@@ -174,16 +156,20 @@ namespace FocusMixer
         public string HkUp { get; set; }
         public string HkDown { get; set; }
         public string HkMute { get; set; }
+        public string HkDevice { get; set; }
         public bool CheckUpdates { get; set; }
+        public string Design { get; set; }
 
         public static readonly string[] OsdPositions = { "top", "center", "bottom" };
+        // fluent = Windows 11 look with Mica and the system accent, midnight = dark navy, light = bright cards
+        public static readonly string[] Designs = { "fluent", "midnight", "light" };
         static readonly object sync = new object();
 
         public Settings()
         {
             Step = 5; Intercept = true; MuteKey = true; UnmuteOnChange = true; KeepMaster = true;
             Osd = true; OsdPos = "bottom"; OpenOnStart = true; Language = "auto";
-            HkUp = ""; HkDown = ""; HkMute = ""; CheckUpdates = true;
+            HkUp = ""; HkDown = ""; HkMute = ""; HkDevice = ""; CheckUpdates = true; Design = "fluent";
         }
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.json"); } }
@@ -195,7 +181,7 @@ namespace FocusMixer
                 if (File.Exists(FilePath))
                 {
                     string json = File.ReadAllText(FilePath);
-                    var s = new JavaScriptSerializer().Deserialize<Settings>(json);
+                    var s = JsonSerializer.Deserialize<Settings>(json);
                     if (s != null)
                     {
                         if (s.Step < 1 || s.Step > 25) s.Step = 5;
@@ -205,6 +191,8 @@ namespace FocusMixer
                         else if (s.OsdPos == "unten") s.OsdPos = "bottom";
                         if (Array.IndexOf(OsdPositions, s.OsdPos) < 0) s.OsdPos = "bottom";
                         if (!L.IsValid(s.Language)) s.Language = "auto";
+                        if (Array.IndexOf(Designs, s.Design) < 0) s.Design = "fluent";
+                        s.HkUp = s.HkUp ?? ""; s.HkDown = s.HkDown ?? ""; s.HkMute = s.HkMute ?? ""; s.HkDevice = s.HkDevice ?? "";
                         if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;
                         if (!json.Contains("\"UnmuteOnChange\"")) s.UnmuteOnChange = true;
                         L.Set(s.Language);
@@ -220,7 +208,7 @@ namespace FocusMixer
         {
             lock (sync)
             {
-                try { File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this)); }
+                try { File.WriteAllText(FilePath, JsonSerializer.Serialize(this)); }
                 catch (Exception ex) { Program.Log("Saving settings: " + ex.Message); }
             }
         }
@@ -231,8 +219,8 @@ namespace FocusMixer
                 { "step", Step }, { "intercept", Intercept }, { "muteKey", MuteKey }, { "unmute", UnmuteOnChange },
                 { "keepMaster", KeepMaster }, { "osd", Osd }, { "osdPos", OsdPos },
                 { "openOnStart", OpenOnStart }, { "autostart", Autostart.Enabled }, { "language", Language },
-                { "checkUpdates", CheckUpdates },
-                { "hotkeys", new Dictionary<string, object> { { "up", Hotkeys.Describe(HkUp) }, { "down", Hotkeys.Describe(HkDown) }, { "mute", Hotkeys.Describe(HkMute) } } }
+                { "checkUpdates", CheckUpdates }, { "design", Design },
+                { "hotkeys", new Dictionary<string, object> { { "up", Hotkeys.Describe(HkUp) }, { "down", Hotkeys.Describe(HkDown) }, { "mute", Hotkeys.Describe(HkMute) }, { "device", Hotkeys.Describe(HkDevice) } } }
             };
         }
     }
@@ -276,7 +264,7 @@ namespace FocusMixer
             {
                 using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    if (on) k.SetValue(ValueName, "\"" + Application.ExecutablePath + "\" --tray");
+                    if (on) k.SetValue(ValueName, "\"" + Environment.ProcessPath + "\" --tray");
                     else k.DeleteValue(ValueName, false);
                 }
                 using (var a = Registry.CurrentUser.CreateSubKey(ApprovedKey))

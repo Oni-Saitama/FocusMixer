@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>FocusMixer</RootNamespace>
+    <AssemblyName>FocusMixer</AssemblyName>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <!-- needed for the single exe (resources.pri is embedded) -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Main lives in src/Program.cs: single instance and command line come before WinUI starts -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationManifest>src\app.manifest</ApplicationManifest>
+    <ApplicationIcon>src\app.ico</ApplicationIcon>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- HttpWebRequest (updater) is marked obsolete but works fine -->
+    <NoWarn>$(NoWarn);SYSLIB0014;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
+    <!-- tray icon, tray menu and the volume overlay stay on Windows Forms -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- App.xaml is not in the root, so it has to be named as the application (or XAML finds no types) -->
+    <Page Remove="src\Ui\App.xaml" />
+    <ApplicationDefinition Include="src\Ui\App.xaml" />
+    <EmbeddedResource Include="src\Ui\i18n.json" LogicalName="i18n.json" />
+    <!-- the built exe lands in the project root; never ship it back into the build -->
+    <None Remove="FocusMixer.exe;publish\**" />
+    <Content Remove="FocusMixer.exe;publish\**" />
+    <Compile Remove="publish\**" />
+  </ItemGroup>
+
+  <Import Project="build\WinAppSdkSingleFile.targets" />
+</Project>

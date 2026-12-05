@@ -21,16 +21,17 @@ No volume wheel? Assign any key combination instead.
 - 🎚️ **Per-app volume from the wheel** – the volume keys are caught and applied to the app in the foreground.
 - 🔒 **Windows stays at 100 %** – if anything changes the master volume, it is reset right away (can be turned off).
 - ⌨️ **Volume wheel or volume keys** – a wheel and louder/quieter keys (e.g. Fn + F11/F12) work the same way.
-- 🎹 **Custom shortcuts** for louder, quieter and mute – a single key (e.g. F8) or any combination. One step size for wheel, keys and shortcuts.
-- 🎧 **Switch the output device** from the sidebar – speakers, headphones or monitor in one click.
+- 🎹 **Custom shortcuts** for louder, quieter, mute and switching the output device – a single key (e.g. F8) or any combination. One step size for wheel, keys and shortcuts.
+- 🎧 **Switch the output device** from the sidebar or with a shortcut – speakers, headphones or monitor in one click.
 - 💬 **On-screen overlay** with app name, icon and volume – on the monitor the app is on, never steals focus.
 - 🧩 **Multi-process apps just work** – Chrome, Edge, Firefox, Discord, Spotify, Store apps and games started from launchers are controlled as one app.
 - 🔇 **Mute key** mutes only the app in the foreground (optional).
-- 🖥️ **Modern mixer window** with every app playing sound, real-time level meters and an activity history.
+- 🖥️ **Native Windows 11 window** (WinUI 3, Mica) with every app playing sound, real-time level meters and an activity history.
+- 🎨 **Three designs:** Fluent (follows Windows light/dark mode and accent color), Midnight (dark blue) and Light.
 - 🔄 **Automatic updates** – checks GitHub at startup and installs a new version with one click.
 - 🚀 **Autostart** and tray icon.
 - 🌍 **12 languages:** English, Deutsch, Français, Español, Italiano, Português, Nederlands, Polski, Türkçe, Русский, 日本語, 简体中文 – follows the Windows language automatically.
-- 🪶 **Tiny and dependency-free** – a single `.exe` of about 250 KB, no installer, no .NET download.
+- 📦 **One file, no installer** – a single self-contained `.exe` (about 85 MB, includes .NET and the Windows App SDK), nothing else to download.
 
 ## Screenshots
 
@@ -67,11 +68,8 @@ When a new version is out, Focus Mixer shows what's new and installs it with one
 
 ## Requirements
 
-- Windows 10 or Windows 11
-- .NET Framework 4.8 – already part of Windows 10 (version 1903 and later) and Windows 11
+- Windows 10 (version 2004 or later) or Windows 11
 - A keyboard with volume keys or a volume wheel – or any keyboard, using custom shortcuts
-
-The mixer window opens in Microsoft Edge's app mode (preinstalled with Windows). Chrome, Brave or your default browser are used as a fallback.
 
 ## Installation
 
@@ -80,7 +78,7 @@ The mixer window opens in Microsoft Edge's app mode (preinstalled with Windows).
 3. Optional: turn on **Settings → Start with Windows**.
 
 > **SmartScreen warning:** The exe is not code-signed, so Windows may show *"Windows protected your PC"*.
-> Click **More info → Run anyway**. If you prefer, [build it yourself](#build-from-source) – it takes a few seconds.
+> Click **More info → Run anyway**. If you prefer, [build it yourself](#build-from-source) – it takes about a minute.
 
 Updates install themselves: when a new version is out, Focus Mixer shows a dialog (or a tray notification) and replaces the exe with one click.
 
@@ -100,11 +98,12 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Louder/quieter controls the focused app | on | Volume wheel or louder/quieter keys change only the app in the foreground |
 | Mute key mutes the app | on | Otherwise the mute key stays with Windows |
 | Louder/quieter unmutes the app | on | Otherwise a muted app stays muted until you unmute it yourself |
-| Shortcuts | not set | Louder, quieter, mute on/off – a single key or a combination |
+| Shortcuts | not set | Louder, quieter, mute on/off, next output device – a single key or a combination |
 | Keep Windows volume at 100 % | on | Resets the master volume whenever it changes |
 | Start with Windows | off | Starts hidden in the tray |
 | Open window when the program starts | on | Never opens when started with Windows |
 | Check for updates at startup | on | Asks GitHub for a newer release |
+| Design | Fluent | Fluent (like Windows 11), Midnight (dark blue) or Light |
 | Language | automatic | Automatic or one of 12 languages |
 | Overlay / position | on / bottom | Top, center or bottom |
 
@@ -120,7 +119,7 @@ Settings are stored in `%APPDATA%\FocusMixer\settings.json`.
 
 ## Build from source
 
-No Visual Studio or SDK needed – the C# compiler of .NET Framework is part of Windows:
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer); Visual Studio is not required:
 
 ```powershell
 git clone https://github.com/Oni-Saitama/FocusMixer.git
@@ -134,23 +133,23 @@ This creates `FocusMixer.exe` in the project folder. Every push is built by GitH
 
 | Part | File | What it does |
 |---|---|---|
-| Keyboard hook | `src/App.cs`, `src/Hotkeys.cs` | Low-level keyboard hook catches the volume keys and custom shortcuts and swallows them |
+| Keyboard hook | `src/Host.cs`, `src/Hotkeys.cs` | Low-level keyboard hook catches the volume keys and custom shortcuts and swallows them |
 | Audio engine | `src/Engine.cs`, `src/CoreAudio.cs` | Windows Core Audio sessions per app, master volume lock, output device switching, focus detection |
-| Overlay | `src/Osd.cs` | Per-pixel-alpha layered window, click-through, never activates |
+| Tray and overlay | `src/Host.cs`, `src/Osd.cs` | Per-pixel-alpha layered window, click-through, never activates |
 | Updates | `src/Updater.cs` | Reads the latest GitHub release, downloads the exe and swaps it in |
-| UI | `ui/index.html`, `ui/i18n.js` | HTML/CSS/JS, served by a tiny HTTP server on `127.0.0.1` only |
+| Window | `src/Ui/` | WinUI 3 (XAML), talks to the audio engine directly; the designs live in `src/Ui/Theme.cs` |
 
 All audio work runs on one dedicated thread; the keyboard hook returns immediately.
 
 ## Add a language
 
-1. Open `ui/i18n.js`, copy the `en` block and change the code (e.g. `sv`), the native name and the texts.
+1. Open `src/Ui/i18n.json`, copy the `en` block under `langs` and change the code (e.g. `sv`), the native name and the texts. The numbers are positions in the `keys` list (the German originals).
 2. Add the same code to `Supported` in `src/Lang.cs` (and optionally translate the tray and overlay texts there).
 3. Run `build.ps1` – done. Pull requests with new languages or better translations are very welcome!
 
 ## Privacy
 
-- The built-in web server only listens on `127.0.0.1` and rejects requests from other websites.
+- No local server and no open ports.
 - The only internet request is the update check: an anonymous request to the public GitHub API
   (`api.github.com/repos/Oni-Saitama/FocusMixer/releases/latest`). You can turn it off in the settings.
 - No telemetry, no accounts, no ads.

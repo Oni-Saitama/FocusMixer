@@ -2,80 +2,95 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Web.Script.Serialization;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace FocusMixer
 {
-    class App : ApplicationContext
+    /// <summary>
+    /// Everything that runs without the window: audio engine, keyboard hook, tray icon, overlay and updates.
+    /// Lives on the WinUI thread; the window (Ui.MainWindow) only reads state and calls the methods here.
+    /// </summary>
+    class Host
     {
         public readonly Settings Cfg;
-        readonly Engine engine;
-        readonly WebServer server;
+        public readonly Engine Engine;
         readonly Control ui;
         readonly OsdWindow osd;
         readonly NotifyIcon tray;
-        readonly Timer hookTimer;
+        readonly System.Windows.Forms.Timer hookTimer;
         readonly Native.LowLevelKeyboardProc hookProc;
+        readonly Action showWindow, exit;
         IntPtr hook;
         ToolStripMenuItem interceptItem;
 
         public bool HookActive { get { return hook != IntPtr.Zero; } }
+        /// <summary>Set by the window while it is open: then it shows updates itself.</summary>
+        public Func<bool> WindowOpen = () => false;
 
-        public App(bool trayOnly, bool updated)
+        public Host(bool trayOnly, bool updated, Action showWindow, Action exit)
         {
+            this.showWindow = showWindow;
+            this.exit = exit;
             Cfg = Settings.Load();
+            Palette.Design = () => Cfg.Design;
 
             ui = new Control();
             var h = ui.Handle; // create the window handle needed for BeginInvoke
             osd = new OsdWindow();
             h = osd.Handle;
 
-            engine = new Engine(Cfg, this);
-            engine.Start();
+            Engine = new Engine(Cfg, this);
+            Engine.Start();
 
             ReloadHotkeys();
             hookProc = HookCallback;
             InstallHook();
             // Windows sometimes drops low-level hooks silently -> renew them regularly
-            hookTimer = new Timer { Interval = 5 * 60 * 1000 };
+            hookTimer = new System.Windows.Forms.Timer { Interval = 5 * 60 * 1000 };
             hookTimer.Tick += (s, e) => InstallHook();
             hookTimer.Start();
 
-            server = new WebServer(Route);
-            if (server.Start(Program.DefaultPort))
-            {
-                try { File.WriteAllText(Program.PortFile, server.Port.ToString()); } catch { }
-            }
-            else Program.Log("No free port found for the user interface.");
-
             tray = BuildTray();
             if (updated) Autostart.Refresh();
+            ListenForSecondStart();
 
             Updater.Found += v => ui.BeginInvoke(new Action(() => OnUpdateFound(v)));
             if (Cfg.CheckUpdates) Updater.CheckAsync(4000);
             // the mixer usually runs for days in the tray: check again twice a day
-            updateTimer = new Timer { Interval = 12 * 60 * 60 * 1000 };
+            updateTimer = new System.Windows.Forms.Timer { Interval = 12 * 60 * 60 * 1000 };
             updateTimer.Tick += (s, e) => { if (Cfg.CheckUpdates) Updater.CheckAsync(0); };
             updateTimer.Start();
 
-            if (!trayOnly && Cfg.OpenOnStart) OpenGui();
+        }
+
+        /// <summary>A second start of the exe sets this event: open the window.</summary>
+        void ListenForSecondStart()
+        {
+            var ev = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
+            var t = new Thread(() => { while (ev.WaitOne()) ui.BeginInvoke(new Action(OpenGui)); });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /// <summary>Runs an action on the UI thread (from the audio thread or a worker).</summary>
+        public void Invoke(Action a)
+        {
+            try { ui.BeginInvoke(a); } catch (InvalidOperationException) { }
         }
 
         // ------------------------------------------------------------------ Updates
 
-        readonly Timer updateTimer;
+        readonly System.Windows.Forms.Timer updateTimer;
         string notifiedVersion;
 
         void OnUpdateFound(string version)
         {
             if (version == notifiedVersion) return;
             notifiedVersion = version;
-            // With the window open, the page shows its own dialog; otherwise a notification from the tray
-            if (Native.FindWindow("Chrome_WidgetWin_1", Program.Title) != IntPtr.Zero) return;
+            // With the window open, it shows its own dialog; otherwise a notification from the tray
+            if (WindowOpen()) return;
             tray.BalloonTipTitle = L.T("Update verfügbar", "Update available");
             tray.BalloonTipText = string.Format(L.T("Focus Mixer {0} ist da. Klicke hier, um es zu installieren.",
                                                     "Focus Mixer {0} is out. Click here to install it."), version);
@@ -83,7 +98,7 @@ namespace FocusMixer
             tray.ShowBalloonTip(10000);
         }
 
-        void InstallUpdate()
+        public void InstallUpdate()
         {
             Updater.InstallAsync(() => ui.BeginInvoke(new Action(Quit)));
         }
@@ -103,20 +118,20 @@ namespace FocusMixer
             if (old != IntPtr.Zero) Native.UnhookWindowsHookEx(old);
         }
 
-        // Custom shortcuts: index 0 = louder, 1 = quieter, 2 = mute
+        // Custom shortcuts: index 0 = louder, 1 = quieter, 2 = mute, 3 = next output device
         static readonly int[] ActionVk = { Native.VK_VOLUME_UP, Native.VK_VOLUME_DOWN, Native.VK_VOLUME_MUTE };
-        readonly int[] hkVk = new int[3];
-        readonly int[] hkMods = new int[3];
+        readonly int[] hkVk = new int[4];
+        readonly int[] hkMods = new int[4];
         readonly HashSet<int> swallowUp = new HashSet<int>();
         readonly object captureSync = new object();
-        string captureAction;   // "up" | "down" | "mute" while recording
+        string captureAction;   // "up" | "down" | "mute" | "device" while recording
         string captureError;    // "modifier" | "volume"
         DateTime captureUntil;
 
         void ReloadHotkeys()
         {
-            string[] vals = { Cfg.HkUp, Cfg.HkDown, Cfg.HkMute };
-            for (int i = 0; i < 3; i++)
+            string[] vals = { Cfg.HkUp, Cfg.HkDown, Cfg.HkMute, Cfg.HkDevice };
+            for (int i = 0; i < hkVk.Length; i++)
             {
                 int vk, mods;
                 if (Hotkeys.TryParse(vals[i], out vk, out mods)) { hkVk[i] = vk; hkMods[i] = mods; }
@@ -154,19 +169,20 @@ namespace FocusMixer
                 // (a volume wheel and louder/quieter keys send the same keys; each can be turned off on its own)
                 if ((Cfg.Intercept && (vk == Native.VK_VOLUME_UP || vk == Native.VK_VOLUME_DOWN)) || (Cfg.MuteKey && vk == Native.VK_VOLUME_MUTE))
                 {
-                    if (down) engine.OnKey(vk, Native.GetForegroundWindow());
+                    if (down) Engine.OnKey(vk, Native.GetForegroundWindow());
                     return new IntPtr(1); // swallow the key -> the Windows volume stays untouched
                 }
 
                 // Custom shortcuts
                 if (down)
                 {
-                    for (int i = 0; i < 3; i++)
+                    for (int i = 0; i < hkVk.Length; i++)
                     {
                         if (hkVk[i] != vk) continue;
                         int mods = Hotkeys.CurrentMods();
                         if (mods != hkMods[i]) continue;
-                        engine.OnKey(ActionVk[i], Native.GetForegroundWindow(), true);
+                        if (i == 3) Engine.NextOutput(Native.GetForegroundWindow());
+                        else Engine.OnKey(ActionVk[i], Native.GetForegroundWindow(), true);
                         swallowUp.Add(vk);
                         Hotkeys.MaskMenu(mods);
                         return new IntPtr(1);
@@ -189,9 +205,11 @@ namespace FocusMixer
                 if (Cfg.HkUp == val) Cfg.HkUp = "";
                 if (Cfg.HkDown == val) Cfg.HkDown = "";
                 if (Cfg.HkMute == val) Cfg.HkMute = "";
+                if (Cfg.HkDevice == val) Cfg.HkDevice = "";
                 if (captureAction == "up") Cfg.HkUp = val;
                 else if (captureAction == "down") Cfg.HkDown = val;
-                else Cfg.HkMute = val;
+                else if (captureAction == "mute") Cfg.HkMute = val;
+                else Cfg.HkDevice = val;
                 captureAction = null;
                 captureError = null;
                 ReloadHotkeys();
@@ -209,7 +227,7 @@ namespace FocusMixer
             }
         }
 
-        void StartCapture(string action)
+        public void StartCapture(string action)
         {
             lock (captureSync)
             {
@@ -219,13 +237,19 @@ namespace FocusMixer
             }
         }
 
-        void ClearHotkey(string action)
+        public void CancelCapture()
+        {
+            lock (captureSync) { captureAction = null; captureError = null; }
+        }
+
+        public void ClearHotkey(string action)
         {
             lock (captureSync)
             {
                 if (action == "up") Cfg.HkUp = "";
                 else if (action == "down") Cfg.HkDown = "";
                 else if (action == "mute") Cfg.HkMute = "";
+                else if (action == "device") Cfg.HkDevice = "";
                 ReloadHotkeys();
             }
             Cfg.Save();
@@ -258,15 +282,15 @@ namespace FocusMixer
             var open = new ToolStripMenuItem("", null, (s, e) => OpenGui());
             open.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             interceptItem = new ToolStripMenuItem("");
-            interceptItem.Checked = Cfg.Intercept;
+            interceptItem.Checked = !Cfg.Intercept;
             interceptItem.CheckOnClick = true;
-            interceptItem.CheckedChanged += (s, e) => { Cfg.Intercept = interceptItem.Checked; Cfg.Save(); };
+            interceptItem.CheckedChanged += (s, e) => { Cfg.Intercept = !interceptItem.Checked; Cfg.Save(); };
             var quit = new ToolStripMenuItem("", null, (s, e) => Quit());
             // Set the texts in the current language every time the menu opens
             EventHandler texts = (s, e) =>
             {
                 open.Text = L.T("Mixer öffnen", "Open mixer");
-                interceptItem.Text = L.T("Lautstärkerad steuert Apps", "Volume wheel / keys control apps");
+                interceptItem.Text = L.T("Focus Mixer deaktivieren", "Disable Focus Mixer");
                 quit.Text = L.T("Beenden", "Quit");
             };
             texts(null, EventArgs.Empty);
@@ -289,125 +313,19 @@ namespace FocusMixer
             return ni;
         }
 
-        void OpenGui()
-        {
-            if (server.Port > 0) Gui.Open(server.Port);
-        }
+        public void OpenGui() { showWindow(); }
 
-        void Quit()
+        public void Quit()
         {
             try { hookTimer.Stop(); updateTimer.Stop(); } catch { }
             if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
             tray.Visible = false;
             tray.Dispose();
-            server.Stop();
-            try { File.Delete(Program.PortFile); } catch { }
-            ExitThread();
+            exit();
         }
 
-        // ------------------------------------------------------------------ HTTP routes
-
-        Response Route(string method, string rawPath, string body)
-        {
-            string p = rawPath;
-            int q = p.IndexOf('?');
-            if (q >= 0) p = p.Substring(0, q);
-
-            if (method == "GET")
-            {
-                if (p == "/" || p == "/index.html")
-                    return Response.Bytes(Resource("index.html"), "text/html; charset=utf-8", "no-store");
-                if (p == "/i18n.js")
-                    return Response.Bytes(Resource("i18n.js"), "text/javascript; charset=utf-8", "no-store");
-                if (p == "/favicon.png")
-                    return Response.Bytes(AppIcon.Png(128), "image/png", "max-age=86400");
-                if (p == "/api/state")
-                    return Response.Json(engine.Call(() => engine.State()));
-                if (p == "/api/levels")
-                    return Response.Json(engine.Call(() => engine.Levels()));
-                if (p.StartsWith("/api/icon/"))
-                {
-                    int id;
-                    if (int.TryParse(p.Substring(10), out id))
-                    {
-                        var b = Icons.Get(id);
-                        if (b != null) return Response.Bytes(b, "image/png", "max-age=86400");
-                    }
-                    return Response.Error(404, "No icon");
-                }
-                return Response.Error(404, "Not found");
-            }
-
-            if (method != "POST") return Response.Error(404, "Not found");
-
-            var data = new JavaScriptSerializer().DeserializeObject(string.IsNullOrEmpty(body) ? "{}" : body) as Dictionary<string, object>
-                       ?? new Dictionary<string, object>();
-            switch (p)
-            {
-                case "/api/volume":
-                    {
-                        string key = Str(data, "key");
-                        int vol = Int(data, "volume");
-                        return Ok(engine.Call(() => engine.SetVolume(key, vol)));
-                    }
-                case "/api/mute":
-                    {
-                        string key = Str(data, "key");
-                        bool m = Bool(data, "muted");
-                        return Ok(engine.Call(() => engine.SetMuteByKey(key, m)));
-                    }
-                case "/api/master":
-                    {
-                        int vol = Int(data, "volume");
-                        return Ok(engine.Call(() => engine.SetMaster(vol)));
-                    }
-                case "/api/settings":
-                    ApplySettings(data);
-                    return Ok(true);
-                case "/api/hotkey/capture":
-                    StartCapture(Str(data, "action"));
-                    return Ok(true);
-                case "/api/hotkey/cancel":
-                    lock (captureSync) { captureAction = null; captureError = null; }
-                    return Ok(true);
-                case "/api/hotkey/clear":
-                    ClearHotkey(Str(data, "action"));
-                    return Ok(true);
-                case "/api/output":
-                    {
-                        string id = Str(data, "id");
-                        return Ok(engine.Call(() => engine.SetOutput(id)));
-                    }
-                case "/api/log/clear":
-                    return Ok(engine.Call(() => engine.ClearLog()));
-                case "/api/osd-test":
-                    {
-                        IntPtr fg = Native.GetForegroundWindow();
-                        engine.Post(() => engine.TestOsd(fg));
-                        return Ok(true);
-                    }
-                case "/api/update/check":
-                    Updater.CheckAsync(0);
-                    return Ok(true);
-                case "/api/update/install":
-                    InstallUpdate();
-                    return Ok(true);
-                case "/api/update/open":
-                    {
-                        // only ever open this project's GitHub pages
-                        string url = Convert.ToString(Updater.State()["url"]);
-                        if (!url.StartsWith("https://github.com/" + Program.Repo + "/", StringComparison.OrdinalIgnoreCase)) url = Updater.ReleasesUrl;
-                        Gui.TryStart(url, null);
-                        return Ok(true);
-                    }
-                case "/api/quit":
-                    ui.BeginInvoke(new Action(Quit));
-                    return Ok(true);
-            }
-            return Response.Error(404, "Not found");
-        }
-
-        void ApplySettings(Dictionary<string, object> d)
+        // ------------------------------------------------------------------ Settings from the window
+        public void ApplySettings(Dictionary<string, object> d)
         {
             object v;
             if (d.TryGetValue("step", out v)) { int s = Convert.ToInt32(v); if (s >= 1 && s <= 25) Cfg.Step = s; }
@@ -433,62 +351,25 @@ namespace FocusMixer
                 string lang = Convert.ToString(v);
                 if (L.IsValid(lang)) { Cfg.Language = lang; L.Set(lang); }
             }
-            Cfg.Save();
-            ui.BeginInvoke(new Action(() => { if (interceptItem.Checked != Cfg.Intercept) interceptItem.Checked = Cfg.Intercept; }));
-        }
-
-        readonly Dictionary<string, byte[]> resources = new Dictionary<string, byte[]>();
-
-        byte[] Resource(string name)
-        {
-            lock (resources)
+            if (d.TryGetValue("design", out v))
             {
-                byte[] data;
-                if (resources.TryGetValue(name, out data)) return data;
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
-                using (var ms = new MemoryStream())
-                {
-                    if (s == null) return null;
-                    s.CopyTo(ms);
-                    data = ms.ToArray();
-                }
-                resources[name] = data;
-                return data;
+                string design = Convert.ToString(v);
+                if (Array.IndexOf(Settings.Designs, design) >= 0) Cfg.Design = design;
             }
-        }
-
-        static Response Ok(bool ok)
-        {
-            return Response.Json(new Dictionary<string, object> { { "ok", ok } });
-        }
-
-        static string Str(Dictionary<string, object> d, string k)
-        {
-            object v;
-            return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : null;
-        }
-
-        static int Int(Dictionary<string, object> d, string k)
-        {
-            object v;
-            return d.TryGetValue(k, out v) && v != null ? Convert.ToInt32(v) : 0;
-        }
-
-        static bool Bool(Dictionary<string, object> d, string k)
-        {
-            object v;
-            return d.TryGetValue(k, out v) && v != null && Convert.ToBoolean(v);
+            Cfg.Save();
+            ui.BeginInvoke(new Action(() => { if (interceptItem.Checked == Cfg.Intercept) interceptItem.Checked = !Cfg.Intercept; }));
         }
     }
 
-    /// <summary>Dark, rounded tray menu.</summary>
+    /// <summary>Dark tray menu in the Windows 11 style, check marks in the Windows accent color.</summary>
     class DarkRenderer : ToolStripRenderer
     {
-        static readonly Color Bg = Color.FromArgb(30, 22, 38);
-        static readonly Color Border = Color.FromArgb(72, 62, 86);
-        static readonly Color TextColor = Color.FromArgb(240, 236, 246);
-        static readonly Color Hover = Color.FromArgb(48, 98, 227, 192);
-        static readonly Color Accent = Color.FromArgb(98, 227, 192);
+        // the menu takes the colors of the chosen design, like the overlay
+        static Color Bg { get { return Palette.Current.Bg; } }
+        static Color Border { get { return Palette.Current.Track; } }
+        static Color TextColor { get { return Palette.Current.Text; } }
+        static Color Hover { get { return Palette.Current.Hover; } }
+        static Color Accent { get { return Palette.Current.Accent; } }
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {

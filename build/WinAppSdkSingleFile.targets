@@ -1,0 +1,26 @@
+<Project>
+  <!-- Windows App SDK bug: a single-file build lists every DLL twice in the app manifest, and Windows then refuses to start the exe.
+       Drop the empty duplicate entries before the manifest is embedded. -->
+  <UsingTask TaskName="DedupAppManifest" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Path ParameterType="System.String" Required="true" /></ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" /><Using Namespace="System.Text.RegularExpressions" /><Using Namespace="System.Collections.Generic" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        if (!File.Exists(Path)) return true;
+        var text = File.ReadAllText(Path);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in Regex.Matches(text, "<asmv3:file name=\"([^\"]+)\"[^>]*>(?!</asmv3:file>)")) seen.Add(m.Groups[1].Value);
+        int removed = 0;
+        var outText = Regex.Replace(text, "[ \t]*<asmv3:file name=\"([^\"]+)\"[^>]*></asmv3:file>\r?\n?", m => {
+            if (seen.Add(m.Groups[1].Value)) return m.Value;
+            removed++; return "";
+        });
+        File.WriteAllText(Path, outText);
+        Log.LogMessage(MessageImportance.High, "App manifest: removed " + removed + " duplicate DLL entries");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="DedupWindowsAppSdkManifest" AfterTargets="CreateWinRTRegistration" Condition="'$(PublishSingleFile)'=='true'">
+    <DedupAppManifest Path="$(ApplicationManifest)" />
+  </Target>
+</Project>
