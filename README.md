@@ -1,7 +1,7 @@
 <h1 align="center">Focus Mixer</h1>
 
 <p align="center">
-  <b>Your keyboard's volume wheel or volume keys control only the app in the foreground – Windows stays at 100 %.</b><br><br>
+  <b>Your keyboard's volume wheel or volume keys control only the app in the foreground – the Windows volume stays where it is.</b><br><br>
   <a href="https://github.com/Oni-Saitama/FocusMixer/releases/latest/download/FocusMixer.exe"><b>⬇ Download FocusMixer.exe</b></a>
   · <a href="https://github.com/Oni-Saitama/FocusMixer/releases">All releases</a>
 </p>
@@ -19,15 +19,17 @@ No volume wheel? Assign any key combination instead.
 ## Features
 
 - 🎚️ **Per-app volume from the wheel** – the volume keys are caught and applied to the app in the foreground.
-- 🔒 **Windows stays at 100 %** – if anything changes the master volume, it is reset right away (can be turned off).
+- 🔒 **The Windows volume stays put** – hold it at 100 % or any other value; if another program changes it, it is reset right away (can be turned off).
+- 📌 **Lock single apps** – the lock button next to mute keeps an app at its volume; wheel, keys and other programs no longer change it.
 - ⌨️ **Volume wheel or volume keys** – a wheel and louder/quieter keys (e.g. Fn + F11/F12) work the same way.
+- 🤫 **Turn everything else down** – optional: hold Ctrl while using the wheel or keys to change all apps except the one in the foreground.
 - 🎹 **Custom shortcuts** for louder, quieter, mute and switching the output device – a single key (e.g. F8) or any combination. One step size for wheel, keys and shortcuts.
-- 🎧 **Switch the output device** from the sidebar or with a shortcut – speakers, headphones or monitor in one click.
+- 🎧 **Switch the output device** from the sidebar or with a shortcut – speakers, headphones or monitor in one click. You choose which devices the shortcut cycles through.
 - 💬 **On-screen overlay** with app name, icon and volume – on the monitor the app is on, never steals focus.
 - 🧩 **Multi-process apps just work** – Chrome, Edge, Firefox, Discord, Spotify, Store apps and games started from launchers are controlled as one app.
 - 🔇 **Mute key** mutes only the app in the foreground (optional).
 - 🖥️ **Native Windows 11 window** (WinUI 3, Mica) with every app playing sound, real-time level meters and an activity history.
-- 🎨 **Three designs:** Fluent (follows Windows light/dark mode and accent color), Midnight (dark blue) and Light.
+- 🎨 **Light or dark** – follows Windows, or always dark or light, with your Windows accent color.
 - 🔄 **Automatic updates** – checks GitHub at startup and installs a new version with one click.
 - 🚀 **Autostart** and tray icon.
 - 🌍 **12 languages:** English, Deutsch, Français, Español, Italiano, Português, Nederlands, Polski, Türkçe, Русский, 日本語, 简体中文 – follows the Windows language automatically.
@@ -50,7 +52,7 @@ applied and saved instantly.
 
 ### 💬 Overlay
 
-A short overlay shows the app and its new volume while you turn the wheel – on the monitor the app is on.
+A short overlay shows the app and its new volume when the volume changes – on the monitor the app is on.
 
 <p align="center"><img src="docs/overlay.png" alt="On-screen overlay" width="480"></p>
 
@@ -98,12 +100,14 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Louder/quieter controls the focused app | on | Volume wheel or louder/quieter keys change only the app in the foreground |
 | Mute key mutes the app | on | Otherwise the mute key stays with Windows |
 | Louder/quieter unmutes the app | on | Otherwise a muted app stays muted until you unmute it yourself |
+| Ctrl + Louder/Quieter controls all other apps | off | While holding Ctrl, everything except the foreground app gets quieter or louder |
 | Shortcuts | not set | Louder, quieter, mute on/off, next output device – a single key or a combination |
-| Keep Windows volume at 100 % | on | Resets the master volume whenever it changes |
+| Devices to switch between | all | The output devices the shortcut cycles through |
+| Hold the Windows volume | on, 100 % | Resets the master volume to the value you set whenever another program changes it |
 | Start with Windows | off | Starts hidden in the tray |
 | Open window when the program starts | on | Never opens when started with Windows |
 | Check for updates at startup | on | Asks GitHub for a newer release |
-| Design | Fluent | Fluent (like Windows 11), Midnight (dark blue) or Light |
+| Design | System | System (like Windows), Dark or Light |
 | Language | automatic | Automatic or one of 12 languages |
 | Overlay / position | on / bottom | Top, center or bottom |
 

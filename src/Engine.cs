@@ -153,20 +153,30 @@ namespace FocusMixer
 
         void Tick()
         {
+            if (saveSettings) { saveSettings = false; settings.Save(); }
             if (enumerator == null) return;
             if (settings.KeepMaster)
             {
                 var ev = DefaultVolume();
                 if (ev != null)
                 {
-                    float v;
+                    float v, want = settings.MasterLevel / 100f;
+                    // devices with coarse volume steps never read back exactly what was set: accept what they made of it
+                    bool settled = heldWant == want && heldDevice == defaultId;
                     if (ev.GetMasterVolumeLevelScalar(out v) != 0) defaultVol = null;
-                    else if (v < 0.995f)
+                    else if (Math.Abs(v - want) > 0.005f && !(settled && Math.Abs(v - heldGot) <= 0.005f))
                     {
-                        ev.SetMasterVolumeLevelScalar(1f, ref ctx);
+                        ev.SetMasterVolumeLevelScalar(want, ref ctx);
+                        heldWant = want; heldDevice = defaultId;
+                        if (ev.GetMasterVolumeLevelScalar(out heldGot) != 0) heldGot = want;
                         corrections++;
                     }
                 }
+            }
+            if (settings.LockedApps.Count > 0 && DateTime.UtcNow >= nextLockCheck)
+            {
+                nextLockCheck = DateTime.UtcNow.AddSeconds(1); // looking up all apps costs too much for every tick
+                KeepLocked();
             }
             IntPtr fg = Native.GetForegroundWindow();
             if (IsGuiWindow(fg))
@@ -180,6 +190,10 @@ namespace FocusMixer
         }
 
         IntPtr guiHwnd;
+        float heldWant = -1, heldGot;   // last held Windows volume: what was set and what the device reported back
+        string heldDevice;
+        bool saveSettings;
+        DateTime nextLockCheck;
 
         /// <summary>The mixer window (or its tray menu) is in front: it must never become the target.</summary>
         bool IsGuiWindow(IntPtr hwnd)
@@ -192,13 +206,14 @@ namespace FocusMixer
 
         // ------------------------------------------------------------------ Keys
 
-        public void OnKey(int vk, IntPtr hwnd, bool shortcut = false)
+        /// <summary>others = Ctrl is held: change every app except the one in the foreground.</summary>
+        public void OnKey(int vk, IntPtr hwnd, bool shortcut = false, bool others = false)
         {
-            queue.Add(() => HandleKey(vk, hwnd, shortcut));
+            queue.Add(() => HandleKey(vk, hwnd, shortcut, others));
         }
 
         // Volume wheel and custom shortcuts both end up here: same step size for both
-        void HandleKey(int vk, IntPtr hwnd, bool shortcut)
+        void HandleKey(int vk, IntPtr hwnd, bool shortcut, bool others)
         {
             if (enumerator == null) return;
             var t = ResolveWindow(hwnd);
@@ -212,6 +227,13 @@ namespace FocusMixer
             var procs = Native.SnapshotProcesses();
             var all = EnumerateSessions(procs);
             var matched = Match(t, all, procs);
+            int step = Math.Max(1, Math.Min(25, settings.Step));
+            string kind = shortcut ? "shortcut" : "wheel";
+            if (others)
+            {
+                StepOthers(all.Except(matched).Where(s => !Locked(s)), vk == Native.VK_VOLUME_UP ? step : -step, kind, hwnd);
+                return;
+            }
             var info = InfoFor(t.Path, t.Exe);
             if (matched.Count == 0)
             {
@@ -223,7 +245,6 @@ namespace FocusMixer
             Read(matched, out cur, out muted);
             int curPct = Pct(cur);
             string key = KeyFor(t);
-            string kind = shortcut ? "shortcut" : "wheel";
 
             if (vk == Native.VK_VOLUME_MUTE)
             {
@@ -234,7 +255,17 @@ namespace FocusMixer
                 return;
             }
 
-            int step = Math.Max(1, Math.Min(25, settings.Step));
+            if (matched.RemoveAll(Locked) > 0)
+            {
+                if (matched.Count == 0)
+                {
+                    app.ShowOsd(info.IconId, info.Name, curPct, muted, L.T("Lautstärke ist festgesetzt", "Volume is locked"), hwnd, false);
+                    return;
+                }
+                Read(matched, out cur, out muted);
+                curPct = Pct(cur);
+            }
+
             int np = vk == Native.VK_VOLUME_UP
                 ? (curPct / step) * step + step
                 : ((curPct + step - 1) / step) * step - step;
@@ -243,7 +274,54 @@ namespace FocusMixer
             if (muted && settings.UnmuteOnChange) { SetMute(matched, false); muted = false; }
             AddLog(key, info.Name, info.IconId, kind, curPct, np, muted);
             app.ShowOsd(info.IconId, info.Name, np, muted, null, hwnd, false);
-            KeepValue(matched, np);
+            KeepValue((matched, np / 100f));
+        }
+
+        /// <summary>One app on one device under the common "all other apps" control: its volume is Full × Level.</summary>
+        class Fader { public float Full, Level = 1; public float Vol { get { return Full * Level; } } }
+
+        readonly Dictionary<string, Fader> faders = new Dictionary<string, Fader>();
+        long fadersMoved;
+
+        static int Clamp(int pct) { return Math.Max(0, Math.Min(100, pct)); }
+
+        // All other apps move in proportion, so they keep their balance and reach 0 and their old volume together
+        void StepOthers(IEnumerable<SessionRef> sessions, int step, string kind, IntPtr hwnd)
+        {
+            string name = L.T("Alle anderen Apps", "All other apps");
+            // per device: an app can have a different volume on each output device
+            var groups = sessions.GroupBy(s => { string id; return s.Ctl.GetSessionIdentifier(out id) == 0 ? id : "pid:" + s.Pid; })
+                .Select(g => (g.Key, Sessions: g.ToList())).ToList();
+            if (groups.Count == 0)
+            {
+                app.ShowOsd(0, name, -1, false, L.T("Spielt gerade keinen Ton ab", "Not playing any sound right now"), hwnd, false);
+                return;
+            }
+            // while turning, don't trust what is read: some players write their volume back slightly changed (see KeepValue)
+            bool turning = Environment.TickCount64 - fadersMoved < 1000;
+            var all = groups.Select(g =>
+            {
+                float v; bool m;
+                Read(g.Sessions, out v, out m);
+                Fader f;
+                if (!faders.TryGetValue(g.Key, out f) || (!turning && Math.Abs(v - f.Vol) > 0.006f)) faders[g.Key] = f = new Fader { Full = v };
+                return f;
+            }).ToList();
+            int from = Pct(all.Max(f => f.Vol));
+            if (step > 0 && all.All(f => f.Level >= 1))
+            {
+                // every app is back at its own volume: raise them together until the loudest reaches 100 %
+                float top = all.Max(f => f.Full), next = Math.Min(1, top + step / 100f);
+                foreach (var f in all) f.Full = top > 0 ? f.Full * (next / top) : next;
+            }
+            else foreach (var f in all) f.Level = Clamp(Pct(f.Level) + step) / 100f;
+
+            for (int i = 0; i < all.Count; i++) SetVol(groups[i].Sessions, all[i].Vol);
+            fadersMoved = Environment.TickCount64;
+            int to = Pct(all.Max(f => f.Vol));
+            if (to != from) AddLog("@others", name, 0, kind, from, to, false);
+            KeepValue(groups.Select((g, i) => (g.Sessions, all[i].Vol)).ToArray());
+            app.ShowOsd(0, name, to, false, null, hwnd, false);
         }
 
         /// <summary>
@@ -252,7 +330,7 @@ namespace FocusMixer
         /// </summary>
         int keepGen;
 
-        void KeepValue(List<SessionRef> sessions, int pct)
+        void KeepValue(params (List<SessionRef> Sessions, float Vol)[] values)
         {
             int gen = Interlocked.Increment(ref keepGen);
             ThreadPool.QueueUserWorkItem(_ =>
@@ -262,9 +340,12 @@ namespace FocusMixer
                 {
                     // a newer change came in meanwhile: re-applying this older value would make the volume jump back
                     if (gen != Volatile.Read(ref keepGen)) return;
-                    float v; bool m;
-                    try { Read(sessions, out v, out m); } catch { return; }
-                    if (Pct(v) != pct) SetVol(sessions, pct / 100f);
+                    foreach (var x in values)
+                    {
+                        float v; bool m;
+                        try { Read(x.Sessions, out v, out m); } catch { continue; }
+                        if (Pct(v) != Pct(x.Vol)) SetVol(x.Sessions, x.Vol);
+                    }
                 });
             });
         }
@@ -283,6 +364,7 @@ namespace FocusMixer
             var procs = Native.SnapshotProcesses();
             var all = enumerator != null ? EnumerateSessions(procs) : new List<SessionRef>();
             var groups = Group(all);
+            bool guiInFront = IsGuiWindow(Native.GetForegroundWindow());
 
             List<SessionRef> fm = null;
             if (lastFocus != null)
@@ -299,6 +381,7 @@ namespace FocusMixer
                 f["muted"] = m;
                 f["peak"] = Peak(fm);
                 f["active"] = fm.Any(s => s.State == 1);
+                f["locked"] = fm.Count > 0 && fm.All(Locked);
                 d["focus"] = f;
             }
             else d["focus"] = null;
@@ -312,7 +395,8 @@ namespace FocusMixer
                     { "key", g.Key }, { "name", g.Name }, { "icon", g.IconId },
                     { "volume", Pct(v) }, { "muted", m }, { "peak", Peak(g.Sessions) },
                     { "active", g.Sessions.Any(s => s.State == 1) },
-                    { "focused", fm != null && g.Sessions.Any(s => fm.Contains(s)) },
+                    { "focused", fm != null && !guiInFront && g.Sessions.Any(s => fm.Contains(s)) },
+                    { "locked", settings.LockedApps.ContainsKey(g.Key) },
                     { "system", g.IsSystem }
                 });
             }
@@ -381,8 +465,48 @@ namespace FocusMixer
             Read(sessions, out v, out m);
             Interlocked.Increment(ref keepGen); // a pending re-apply from the wheel must not undo this
             SetVol(sessions, pct / 100f);
+            SetLocks(sessions.Where(Locked), g => pct); // a locked app stays locked, at the new value
             AddLog(logKey, name, icon, "ui", Pct(v), pct, m);
             return true;
+        }
+
+        // ---- apps with a locked volume: only the sliders in the window still change it
+
+        bool Locked(SessionRef s) { return settings.LockedApps.ContainsKey(KeyFor(s)); }
+
+        /// <summary>Locks the app at its current volume, or unlocks it.</summary>
+        public bool SetLockByKey(string key, bool locked)
+        {
+            List<SessionRef> sessions; string logKey, name; int icon;
+            if (!ResolveKey(key, out sessions, out logKey, out name, out icon)) return false;
+            Interlocked.Increment(ref keepGen);
+            SetLocks(sessions, g => { float v; bool m; Read(g, out v, out m); return locked ? Pct(v) : (int?)null; });
+            return true;
+        }
+
+        void SetLocks(IEnumerable<SessionRef> sessions, Func<List<SessionRef>, int?> value)
+        {
+            var locks = new Dictionary<string, int>(settings.LockedApps);
+            // a process without a known path has no key that would still fit after a restart
+            foreach (var g in sessions.Where(s => s.IsSystem || s.Path != null).GroupBy(KeyFor))
+            {
+                int? pct = value(g.ToList());
+                if (pct != null) locks[g.Key] = pct.Value; else locks.Remove(g.Key);
+                saveSettings = true;
+            }
+            settings.LockedApps = locks;
+            nextLockCheck = DateTime.MinValue;
+            Interlocked.Increment(ref changes);
+        }
+
+        void KeepLocked()
+        {
+            foreach (var s in EnumerateSessions(Native.SnapshotProcesses()))
+            {
+                int pct; float v;
+                if (!settings.LockedApps.TryGetValue(KeyFor(s), out pct)) continue;
+                if (s.Vol.GetMasterVolume(out v) == 0 && Pct(v) != pct) SetVol(new List<SessionRef> { s }, pct / 100f);
+            }
         }
 
         public bool SetMuteByKey(string key, bool muted)
@@ -396,13 +520,28 @@ namespace FocusMixer
             return true;
         }
 
+        /// <summary>Sets the Windows volume; while it is held, this is also the new value to hold.</summary>
         public bool SetMaster(int pct)
         {
-            if (settings.KeepMaster) return false;
             var ev = DefaultVolume();
             if (ev == null) return false;
-            ev.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, pct)) / 100f, ref ctx);
+            pct = Clamp(pct);
+            if (settings.KeepMaster) { settings.MasterLevel = pct; saveSettings = true; }
+            ev.SetMasterVolumeLevelScalar(pct / 100f, ref ctx);
             return true;
+        }
+
+        /// <summary>Holds the Windows volume where it is right now, so switching this on never makes it jump.</summary>
+        public void SetKeepMaster(bool on)
+        {
+            queue.Add(() =>
+            {
+                float v;
+                var ev = DefaultVolume();
+                if (on && !settings.KeepMaster && ev != null && ev.GetMasterVolumeLevelScalar(out v) == 0) settings.MasterLevel = Pct(v);
+                settings.KeepMaster = on;
+                saveSettings = true;
+            });
         }
 
         public bool ClearLog() { log.Clear(); return true; }
@@ -468,6 +607,11 @@ namespace FocusMixer
         static string KeyFor(Target t)
         {
             return t.Path != null ? t.Path.ToLowerInvariant() : "pid:" + t.Pid;
+        }
+
+        static string KeyFor(SessionRef s)
+        {
+            return s.IsSystem ? "system" : s.Path != null ? s.Path.ToLowerInvariant() : "pid:" + s.Pid;
         }
 
         static List<SessionRef> Match(Target t, List<SessionRef> all, Dictionary<int, ProcEntry> procs)
@@ -574,7 +718,7 @@ namespace FocusMixer
             var order = new List<AppGroup>();
             foreach (var s in all)
             {
-                string key = s.IsSystem ? "system" : (s.Path != null ? s.Path.ToLowerInvariant() : "pid:" + s.Pid);
+                string key = KeyFor(s);
                 AppGroup g;
                 if (!map.TryGetValue(key, out g))
                 {
@@ -728,7 +872,7 @@ namespace FocusMixer
                     di = new DeviceInfo { Name = FriendlyName(dev) ?? L.T("Unbekanntes Gerät", "Unknown device"), Kind = FormFactor(dev) };
                     deviceInfos[id] = di;
                 }
-                list.Add(new Dictionary<string, object> { { "id", id }, { "name", di.Name }, { "kind", di.Kind }, { "default", id == defaultId } });
+                list.Add(new Dictionary<string, object> { { "id", id }, { "name", di.Name }, { "kind", di.Kind }, { "default", id == defaultId }, { "cycle", settings.Cycles(id) } });
             }
             return list.OrderBy(o => (string)((Dictionary<string, object>)o)["name"], StringComparer.CurrentCultureIgnoreCase).ToList();
         }
@@ -749,16 +893,16 @@ namespace FocusMixer
             }
             finally { Marshal.ReleaseComObject(pc); }
             defaultVol = null;
-            Tick(); // set the new device to 100 % right away (if enabled)
+            Tick(); // set the new device to the held volume right away (if enabled)
             return true;
         }
 
-        /// <summary>Shortcut: switch to the next active output device (alphabetical, like the list in the window).</summary>
+        /// <summary>Shortcut: switch to the next active output device chosen in the settings (alphabetical, like the list in the window).</summary>
         public void NextOutput(IntPtr hwnd)
         {
             queue.Add(() =>
             {
-                var devs = Devices().Cast<Dictionary<string, object>>().ToList();
+                var devs = Devices().Cast<Dictionary<string, object>>().Where(d => (bool)d["cycle"]).ToList();
                 if (devs.Count == 0)
                 {
                     app.ShowOsd(0, L.T("Kein Ausgabegerät", "No output device"), -1, false, null, hwnd, false);

@@ -148,7 +148,13 @@ namespace FocusMixer
         public bool Intercept { get; set; }
         public bool MuteKey { get; set; }
         public bool UnmuteOnChange { get; set; }
+        public bool CtrlOthers { get; set; }
         public bool KeepMaster { get; set; }
+        public int MasterLevel { get; set; }
+        // device ids the output shortcut cycles through; empty = all. Replaced as a whole, never changed in place
+        public List<string> CycleDevices { get; set; }
+        // apps whose volume is locked (app key -> percent). Replaced as a whole, never changed in place
+        public Dictionary<string, int> LockedApps { get; set; }
         public bool Osd { get; set; }
         public string OsdPos { get; set; }
         public bool OpenOnStart { get; set; }
@@ -161,16 +167,19 @@ namespace FocusMixer
         public string Design { get; set; }
 
         public static readonly string[] OsdPositions = { "top", "center", "bottom" };
-        // fluent = Windows 11 look with Mica and the system accent, midnight = dark navy, light = bright cards
-        public static readonly string[] Designs = { "fluent", "midnight", "light" };
+        // system = light or dark like Windows
+        public static readonly string[] Designs = { "system", "dark", "light" };
         static readonly object sync = new object();
 
         public Settings()
         {
-            Step = 5; Intercept = true; MuteKey = true; UnmuteOnChange = true; KeepMaster = true;
+            Step = 5; Intercept = true; MuteKey = true; UnmuteOnChange = true; KeepMaster = true; MasterLevel = 100; CycleDevices = new List<string>();
+            LockedApps = new Dictionary<string, int>();
             Osd = true; OsdPos = "bottom"; OpenOnStart = true; Language = "auto";
-            HkUp = ""; HkDown = ""; HkMute = ""; HkDevice = ""; CheckUpdates = true; Design = "fluent";
+            HkUp = ""; HkDown = ""; HkMute = ""; HkDevice = ""; CheckUpdates = true; Design = "system";
         }
+
+        public bool Cycles(string deviceId) { var c = CycleDevices; return c.Count == 0 || c.Contains(deviceId); }
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.json"); } }
 
@@ -191,7 +200,11 @@ namespace FocusMixer
                         else if (s.OsdPos == "unten") s.OsdPos = "bottom";
                         if (Array.IndexOf(OsdPositions, s.OsdPos) < 0) s.OsdPos = "bottom";
                         if (!L.IsValid(s.Language)) s.Language = "auto";
-                        if (Array.IndexOf(Designs, s.Design) < 0) s.Design = "fluent";
+                        if (s.Design == "midnight") s.Design = "dark"; // 1.1.0
+                        if (Array.IndexOf(Designs, s.Design) < 0) s.Design = "system";
+                        s.MasterLevel = Math.Max(0, Math.Min(100, s.MasterLevel));
+                        s.CycleDevices = s.CycleDevices ?? new List<string>();
+                        s.LockedApps = s.LockedApps ?? new Dictionary<string, int>();
                         s.HkUp = s.HkUp ?? ""; s.HkDown = s.HkDown ?? ""; s.HkMute = s.HkMute ?? ""; s.HkDevice = s.HkDevice ?? "";
                         if (!json.Contains("\"CheckUpdates\"")) s.CheckUpdates = true;
                         if (!json.Contains("\"UnmuteOnChange\"")) s.UnmuteOnChange = true;
@@ -217,7 +230,7 @@ namespace FocusMixer
         {
             return new Dictionary<string, object> {
                 { "step", Step }, { "intercept", Intercept }, { "muteKey", MuteKey }, { "unmute", UnmuteOnChange },
-                { "keepMaster", KeepMaster }, { "osd", Osd }, { "osdPos", OsdPos },
+                { "ctrlOthers", CtrlOthers }, { "keepMaster", KeepMaster }, { "osd", Osd }, { "osdPos", OsdPos },
                 { "openOnStart", OpenOnStart }, { "autostart", Autostart.Enabled }, { "language", Language },
                 { "checkUpdates", CheckUpdates }, { "design", Design },
                 { "hotkeys", new Dictionary<string, object> { { "up", Hotkeys.Describe(HkUp) }, { "down", Hotkeys.Describe(HkDown) }, { "mute", Hotkeys.Describe(HkMute) }, { "device", Hotkeys.Describe(HkDevice) } } }

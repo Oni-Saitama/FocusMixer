@@ -16,10 +16,10 @@ namespace FocusMixer
     {
         public static bool On, WithUpdate;
 
-        class App { public string Key, Name, Letter; public Color Color; public int Volume; public bool Muted, Active, Focus, System; public double Peak; public int Icon; }
+        class App { public string Key, Name, Letter; public Color Color; public int Volume; public bool Muted, Active, Focus, System, Locked; public double Peak; public int Icon; }
 
         static readonly App[] apps = {
-            new App { Key = "demo:discord", Name = "Discord", Letter = "D", Color = Color.FromArgb(88, 101, 242), Volume = 80, Active = true, Peak = 0.45 },
+            new App { Key = "demo:discord", Name = "Discord", Letter = "D", Color = Color.FromArgb(88, 101, 242), Volume = 80, Active = true, Locked = true, Peak = 0.45 },
             new App { Key = "demo:firefox", Name = "Firefox", Letter = "F", Color = Color.FromArgb(255, 113, 57), Volume = 60 },
             new App { Key = "demo:game", Name = "My Game", Letter = "G", Color = Color.FromArgb(229, 72, 77), Volume = 70, Muted = true, Active = true },
             new App { Key = "demo:spotify", Name = "Spotify", Letter = "S", Color = Color.FromArgb(29, 185, 84), Volume = 45, Active = true, Focus = true, Peak = 0.6 },
@@ -42,7 +42,7 @@ namespace FocusMixer
                 if (a.Focus) focus = a;
                 list.Add(new Dictionary<string, object> {
                     { "key", a.Key }, { "name", a.Name }, { "icon", a.Icon }, { "volume", a.Volume }, { "muted", a.Muted },
-                    { "peak", a.Peak }, { "active", a.Active }, { "focused", a.Focus }, { "system", a.System } });
+                    { "peak", a.Peak }, { "active", a.Active }, { "focused", false }, { "locked", a.Locked }, { "system", a.System } });
             }
             d["apps"] = list;
             d["focus"] = new Dictionary<string, object> {
@@ -62,8 +62,8 @@ namespace FocusMixer
                 Log("21:09:44", "Spotify", "wheel", 60, 50, false) };
             d["update"] = WithUpdate
                 ? new Dictionary<string, object> {
-                    { "status", "available" }, { "error", null }, { "progress", 0 }, { "current", "1.0.4" }, { "latest", "1.1.0" },
-                    { "notes", "## What's new\n- A new Windows 11 look with three designs: Fluent, Midnight and Light\n- A new app icon\n\n## Fixes\n- Sharper text and a centered layout in large windows" },
+                    { "status", "available" }, { "error", null }, { "progress", 0 }, { "current", "1.1.0" }, { "latest", "1.2.0" },
+                    { "notes", "## New\n- Lock the volume of single apps\n- Hold Ctrl to change all other apps\n- Hold the Windows volume at any value\n\n## Fixes\n- Text is easier to read in the dark and light designs" },
                     { "url", Updater.ReleasesUrl }, { "canInstall", true }, { "checked", "21:15" } }
                 : new Dictionary<string, object> {
                     { "status", "uptodate" }, { "error", null }, { "progress", 0 }, { "current", Program.Version }, { "latest", Program.Version },
@@ -79,7 +79,7 @@ namespace FocusMixer
 
         static Dictionary<string, object> Device(string id, string name, string kind, bool def)
         {
-            return new Dictionary<string, object> { { "id", id }, { "name", name }, { "kind", kind }, { "default", def } };
+            return new Dictionary<string, object> { { "id", id }, { "name", name }, { "kind", kind }, { "default", def }, { "cycle", true } };
         }
 
         static Dictionary<string, object> Log(string time, string name, string kind, int from, int to, bool muted)

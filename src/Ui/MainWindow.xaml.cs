@@ -75,9 +75,12 @@ namespace FocusMixer.Ui
             Nav.SelectionChanged += (s, e) => { var it = e.SelectedItemContainer as NavigationViewItem; if (it != null) ShowPage((string)it.Tag); };
             WireSettings(Root);
             BindSlider(HeroSlider, "@focus", v => HeroValue.Text = v + " %");
-            BindSlider(SysSlider, "@master", v => SysValue.Text = v + " %");
+            BindSlider(SysSlider, "@master", ShowMaster);
+            BindSlider(HoldSlider, "@master", ShowMaster);
             HeroMute.Click += (s, e) => ToggleMute("@focus", HeroMute);
+            HeroLock.Click += (s, e) => ToggleLock("@focus", HeroLock);
             OutMenu.Opening += (s, e) => BuildOutputMenu();
+            CycleFlyout.Opening += (s, e) => BuildCycleList();
             ClearLog.Click += async (s, e) =>
             {
                 if (await Confirm("Verlauf leeren?", "Alle Einträge der Aktivität werden entfernt. Die Lautstärken bleiben, wie sie sind.", "Leeren"))
@@ -147,10 +150,9 @@ namespace FocusMixer.Ui
         void ApplyDesign(string design)
         {
             Root.RequestedTheme = Theme.ThemeFor(design);
-            bool dark = Root.ActualTheme == ElementTheme.Dark;
-            Theme.Apply(design, dark);
-            if (Theme.UsesMica(design)) { if (!(SystemBackdrop is MicaBackdrop)) SystemBackdrop = new MicaBackdrop(); }
-            else SystemBackdrop = null;
+            bool dark = Palette.IsDark(design);
+            Theme.Apply(dark);
+            if (SystemBackdrop == null) SystemBackdrop = new MicaBackdrop();
 
             // caption buttons (minimize, maximize, close) in the matching colors
             var tb = AppWindow.TitleBar;
@@ -297,13 +299,24 @@ namespace FocusMixer.Ui
             engine.Post(() => engine.SetMuteByKey(key, m));
         }
 
-        static void SetMuteButton(Button b, bool muted)
+        void ToggleLock(string key, Button b)
         {
-            if (b.Tag is bool && (bool)b.Tag == muted && b.Content != null) return;
-            b.Tag = muted;
-            b.Content = new FontIcon { Glyph = muted ? "" : "", FontSize = 16 };
-            b.Style = Theme.Res<Style>(muted ? "FmIconButtonAccent" : "FmIconButton") ?? Theme.Res<Style>("FmIconButton");
-            string tip = I18n.T(muted ? "Ton einschalten" : "Stummschalten");
+            bool on = !(b.Tag is bool && (bool)b.Tag);
+            Hold(key);
+            SetLockButton(b, on);
+            engine.Post(() => engine.SetLockByKey(key, on));
+        }
+
+        static void SetMuteButton(Button b, bool muted) { SetButton(b, muted, muted ? "\uE74F" : "\uE767", muted ? "Ton einschalten" : "Stummschalten"); }
+        static void SetLockButton(Button b, bool locked) { SetButton(b, locked, locked ? "\uE72E" : "\uE785", locked ? "Festsetzung aufheben" : "Lautstärke festsetzen"); }
+
+        static void SetButton(Button b, bool on, string glyph, string tip)
+        {
+            if (b.Tag is bool && (bool)b.Tag == on && b.Content != null) return;
+            b.Tag = on;
+            b.Content = new FontIcon { Glyph = glyph, FontSize = 16 };
+            b.Style = Theme.Res<Style>(on ? "FmIconButtonAccent" : "FmIconButton");
+            tip = I18n.T(tip);
             ToolTipService.SetToolTip(b, tip);
             AutomationProperties.SetName(b, tip);
         }
@@ -342,7 +355,7 @@ namespace FocusMixer.Ui
                 : I18n.T(!has ? "Spielt gerade keinen Ton ab – das Rad wirkt, sobald Ton läuft."
                     : Bool(f, "muted") ? "Stummgeschaltet" : Bool(f, "active") ? "Spielt gerade Ton ab" : "Bereit");
             HeroSlider.IsEnabled = has;
-            HeroMute.IsEnabled = has;
+            HeroMute.IsEnabled = HeroLock.IsEnabled = has;
             if (!has) levelTarget["@focus"] = 0;
             if (!Held("@focus"))
             {
@@ -350,6 +363,7 @@ namespace FocusMixer.Ui
                 HeroSlider.Value = v;
                 HeroValue.Text = has ? v + " %" : "–";
                 SetMuteButton(HeroMute, has && Bool(f, "muted"));
+                SetLockButton(HeroLock, has && Bool(f, "locked"));
             }
         }
 
@@ -359,20 +373,24 @@ namespace FocusMixer.Ui
             { "speaker", "" }, { "headphones", "" }, { "display", "" }, { "other", "" } };
         string pendingOutput; DateTime pendingOutputUntil;
 
+        void ShowMaster(int vol)
+        {
+            SysValue.Text = HoldValue.Text = vol + " %";
+            HoldText.Text = I18n.F("Auf {v} % halten", "v", vol);
+        }
+
         void RenderSystem()
         {
             var m = Dict(state, "master");
             var s = Dict(state, "settings");
-            bool locked = Bool(s, "keepMaster");
             int vol = Int(m, "volume");
             SysDevice.Text = Bool(m, "available") ? Str(m, "device") : I18n.T("Kein Ausgabegerät gefunden");
-            LockChip.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
-            SysSlider.IsEnabled = !locked;
-            if (!Held("@master")) { SysSlider.Value = vol; SysValue.Text = vol + " %"; }
+            SysSlider.IsEnabled = HoldSlider.IsEnabled = Bool(m, "available");
+            if (!Held("@master")) { SysSlider.Value = HoldSlider.Value = vol; ShowMaster(vol); }
             StMaster.Text = vol + " %";
             StBar.Width = Math.Max(0, StTrack.ActualWidth * vol / 100.0);
             bool on = Bool(state, "hook") && (Bool(s, "intercept") || Bool(s, "muteKey"));
-            StDot.Fill = on ? Theme.Accent : Theme.Res<Brush>("SystemFillColorCriticalBrush");
+            StDot.Fill = on ? Theme.Accent : Theme.Critical;
             StHook.Text = I18n.T(on ? "Lautstärketasten aktiv" : "Lautstärketasten aus");
 
             var devs = List(state, "devices");
@@ -382,7 +400,41 @@ namespace FocusMixer.Ui
             OutName.Text = cur != null ? Str(cur, "name") : (Bool(m, "available") ? Str(m, "device") : I18n.T("Kein Ausgabegerät"));
             string g;
             OutIcon.Glyph = DeviceGlyph.TryGetValue(cur != null ? Str(cur, "kind") : "speaker", out g) ? g : "";
-            OutButton.IsEnabled = devs.Count > 0;
+            OutButton.IsEnabled = CycleButton.IsEnabled = devs.Count > 0;
+            int cycling = devs.Count(d => Bool(d, "cycle"));
+            CycleButton.Content = cycling == devs.Count ? I18n.T("Alle Geräte") : I18n.F("{n} von {m}", "n", cycling, "m", devs.Count);
+        }
+
+        // ---- which devices the output shortcut cycles through
+
+        void BuildCycleList()
+        {
+            CycleList.Children.Clear();
+            foreach (var d in List(state, "devices"))
+            {
+                var box = new CheckBox { Content = Str(d, "name"), Tag = Str(d, "id"), IsChecked = Bool(d, "cycle") };
+                box.Click += (s, e) => SaveCycle();
+                CycleList.Children.Add(box);
+            }
+            KeepOneChecked();
+        }
+
+        void SaveCycle()
+        {
+            var boxes = CycleList.Children.OfType<CheckBox>().ToList();
+            var shown = boxes.Select(b => (string)b.Tag).ToList();
+            var chosen = boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
+            // all = also devices that are plugged in later; otherwise chosen devices that are unplugged right now stay chosen
+            var ids = chosen.Count == boxes.Count ? new List<string>() : chosen.Concat(host.Cfg.CycleDevices.Where(id => !shown.Contains(id))).ToList();
+            host.ApplySettings(new Dictionary<string, object> { { "cycleDevices", ids } });
+            KeepOneChecked();
+            Poll();
+        }
+
+        void KeepOneChecked()
+        {
+            var on = CycleList.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).ToList();
+            foreach (var b in on) b.IsEnabled = on.Count > 1;
         }
 
         void BuildOutputMenu()
@@ -420,7 +472,7 @@ namespace FocusMixer.Ui
             public TextBlock Name, Status, Value;
             public Border FocusTag;
             public Slider Slider;
-            public Button Mute;
+            public Button Mute, Lock;
             public ScaleTransform Meter;
             public int Icon = int.MinValue;
         }
@@ -467,11 +519,15 @@ namespace FocusMixer.Ui
             Grid.SetColumn(r.Value, 3);
             r.Root.Children.Add(r.Value);
             r.Mute = new Button { Style = Theme.Res<Style>("FmIconButton"), VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(r.Mute, 4);
-            r.Root.Children.Add(r.Mute);
+            r.Lock = new Button { VerticalAlignment = VerticalAlignment.Center, IsEnabled = !key.StartsWith("pid:") };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            buttons.Children.Add(r.Mute); buttons.Children.Add(r.Lock);
+            Grid.SetColumn(buttons, 4);
+            r.Root.Children.Add(buttons);
 
             BindSlider(r.Slider, key, v => r.Value.Text = v + " %");
             r.Mute.Click += (s, e) => ToggleMute(key, r.Mute);
+            r.Lock.Click += (s, e) => ToggleLock(key, r.Lock);
             return r;
         }
 
@@ -513,6 +569,7 @@ namespace FocusMixer.Ui
                     r.Slider.Value = Int(a, "volume");
                     r.Value.Text = Int(a, "volume") + " %";
                     SetMuteButton(r.Mute, muted);
+                    SetLockButton(r.Lock, Bool(a, "locked"));
                 }
             }
             foreach (var gone in rows.Keys.Where(k => !seen.Contains(k)).ToList())
@@ -600,8 +657,8 @@ namespace FocusMixer.Ui
                 if (kind == "mute") change.Text = I18n.T(Bool(l, "muted") ? "Stumm geschaltet" : "Ton wieder an");
                 else
                 {
-                    change.Inlines.Add(new Run { Text = Int(l, "from") + " %", Foreground = Theme.Res<Brush>("TextFillColorTertiaryBrush") });
-                    change.Inlines.Add(new Run { Text = "  →  ", Foreground = Theme.Res<Brush>("TextFillColorTertiaryBrush") });
+                    change.Inlines.Add(new Run { Text = Int(l, "from") + " %", Foreground = Theme.Dim });
+                    change.Inlines.Add(new Run { Text = "  →  ", Foreground = Theme.Dim });
                     change.Inlines.Add(new Run { Text = Int(l, "to") + " %", FontWeight = FontWeights.SemiBold });
                 }
                 Grid.SetColumn(change, 3); row.Children.Add(change);
@@ -790,7 +847,7 @@ namespace FocusMixer.Ui
                 bool capturing = cap != null && Str(cap, "action") == r.Action;
                 r.Keys.Children.Clear();
                 if (capturing)
-                    r.Keys.Children.Add(new TextBlock { Text = I18n.T("Drücke jetzt die Tasten … (Esc bricht ab)"), Foreground = Theme.Accent, VerticalAlignment = VerticalAlignment.Center });
+                    r.Keys.Children.Add(new TextBlock { Text = I18n.T("Drücke jetzt die Tasten … (Esc bricht ab)"), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center });
                 else if (hk == null)
                     r.Keys.Children.Add(new TextBlock { Text = I18n.T("Nicht belegt"), Style = Theme.Res<Style>("FmRowDesc"), VerticalAlignment = VerticalAlignment.Center });
                 else
@@ -804,14 +861,14 @@ namespace FocusMixer.Ui
                     parts.Add(KeyLabel(Int(hk, "vk"), Str(hk, "name")));
                     for (int i = 0; i < parts.Count; i++)
                     {
-                        if (i > 0) r.Keys.Children.Add(new TextBlock { Text = "+", VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.Res<Brush>("TextFillColorTertiaryBrush") });
+                        if (i > 0) r.Keys.Children.Add(new TextBlock { Text = "+", VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.Dim });
                         r.Keys.Children.Add(Keycap(parts[i]));
                     }
                 }
                 bool err = capturing && Str(cap, "error") != null;
                 bool warn = !capturing && hk != null && Bool(hk, "typing");
                 r.Msg.Text = err ? I18n.T("Diese Taste ist schon die Lautstärketaste.") : warn ? I18n.T("Hinweis: Diese Taste funktioniert dann in anderen Programmen nicht mehr.") : "";
-                r.Msg.Foreground = Theme.Res<Brush>(err ? "SystemFillColorCriticalBrush" : "SystemFillColorCautionBrush");
+                r.Msg.Foreground = err ? Theme.Critical : Theme.Caution;
                 r.Msg.Visibility = err || warn ? Visibility.Visible : Visibility.Collapsed;
                 r.Set.Content = I18n.T(capturing ? "Abbrechen" : hk != null ? "Ändern" : "Festlegen");
                 r.Set.Style = capturing ? Theme.Res<Style>("AccentButtonStyle") : Theme.Res<Style>("DefaultButtonStyle");
@@ -826,14 +883,14 @@ namespace FocusMixer.Ui
             var steps = new[] {
                 new[] { "1", "App anklicken", "Spiel, Browser, Musik – was im Vordergrund ist, ist das Ziel." },
                 new[] { "2", "Am Rad drehen", "Nur diese App wird lauter oder leiser. Eine Einblendung zeigt den Wert." },
-                new[] { "3", "Windows bleibt bei 100 %", "Die Gesamtlautstärke wird festgehalten, nichts verstellt sich." }
+                new[] { "3", "Windows bleibt gleich laut", "Die Gesamtlautstärke wird festgehalten, nichts verstellt sich." }
             };
             for (int i = 0; i < steps.Length; i++)
             {
                 var card = new Border { Style = Theme.Res<Style>("FmCard"), Padding = new Thickness(20) };
                 var sp = new StackPanel { Spacing = 6 };
                 var num = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Theme.AccentSoft, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
-                num.Child = new TextBlock { Text = steps[i][0], Foreground = Theme.Accent, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                num.Child = new TextBlock { Text = steps[i][0], Foreground = Theme.AccentText, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 sp.Children.Add(num);
                 sp.Children.Add(new TextBlock { Text = steps[i][1], Style = Theme.Res<Style>("BodyStrongTextBlockStyle") });
                 sp.Children.Add(new TextBlock { Text = steps[i][2], Style = Theme.Res<Style>("FmRowDesc") });
@@ -858,7 +915,7 @@ namespace FocusMixer.Ui
                 row.Children.Add(new FontIcon { Glyph = notes[i][0], FontSize = 16, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) });
                 var tb = new TextBlock { TextWrapping = TextWrapping.Wrap };
                 tb.Inlines.Add(new Run { Text = I18n.T(notes[i][1]), FontWeight = FontWeights.SemiBold });
-                tb.Inlines.Add(new Run { Text = " " + I18n.T(notes[i][2]), Foreground = Theme.Res<Brush>("TextFillColorSecondaryBrush") });
+                tb.Inlines.Add(new Run { Text = " " + I18n.T(notes[i][2]), Foreground = Theme.Dim });
                 Grid.SetColumn(tb, 1);
                 row.Children.Add(tb);
                 Notes.Children.Add(row);
@@ -904,7 +961,7 @@ namespace FocusMixer.Ui
                 : st == "uptodate" ? I18n.T("Du hast die neueste Version.")
                 : st == "error" && err == "network" && Str(u, "latest") == null ? I18n.T("Update-Suche fehlgeschlagen")
                 : st == "error" ? I18n.T("Update fehlgeschlagen") : "Focus Mixer";
-            UpdStatus.Foreground = Theme.Res<Brush>(st == "available" ? "FmAccentBrush" : "TextFillColorSecondaryBrush");
+            UpdStatus.Foreground = st == "available" ? Theme.AccentText : Theme.Dim;
             UpdCheckText.Text = I18n.T(st == "available" ? "Update installieren" : "Nach Updates suchen");
             UpdCheck.Style = Theme.Res<Style>(st == "available" ? "AccentButtonStyle" : "DefaultButtonStyle");
             UpdCheck.IsEnabled = st != "checking" && st != "downloading";
@@ -928,7 +985,7 @@ namespace FocusMixer.Ui
             updText = new TextBlock { TextWrapping = TextWrapping.Wrap };
             updNotes = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = Theme.Res<Style>("FmRowDesc") };
             updProgress = new ProgressBar { Maximum = 100, Visibility = Visibility.Collapsed };
-            updErr = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Theme.Res<Brush>("SystemFillColorCriticalBrush"), Visibility = Visibility.Collapsed };
+            updErr = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Theme.Critical, Visibility = Visibility.Collapsed };
             var content = new StackPanel { Spacing = 12, MinWidth = 420 };
             content.Children.Add(updText);
             content.Children.Add(new ScrollViewer { Content = updNotes, MaxHeight = 220 });

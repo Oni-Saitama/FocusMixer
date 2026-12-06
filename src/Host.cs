@@ -169,20 +169,26 @@ namespace FocusMixer
                 // (a volume wheel and louder/quieter keys send the same keys; each can be turned off on its own)
                 if ((Cfg.Intercept && (vk == Native.VK_VOLUME_UP || vk == Native.VK_VOLUME_DOWN)) || (Cfg.MuteKey && vk == Native.VK_VOLUME_MUTE))
                 {
-                    if (down) Engine.OnKey(vk, Native.GetForegroundWindow());
+                    if (down)
+                    {
+                        bool others = Cfg.CtrlOthers && vk != Native.VK_VOLUME_MUTE && Hotkeys.CurrentMods() == Hotkeys.Ctrl;
+                        Engine.OnKey(vk, Native.GetForegroundWindow(), false, others);
+                    }
                     return new IntPtr(1); // swallow the key -> the Windows volume stays untouched
                 }
 
                 // Custom shortcuts
-                if (down)
+                if (down && Array.IndexOf(hkVk, vk) >= 0)
                 {
-                    for (int i = 0; i < hkVk.Length; i++)
+                    int mods = Hotkeys.CurrentMods();
+                    int hit = FindHotkey(vk, mods, hkVk.Length);
+                    // Ctrl + the louder/quieter shortcut: all other apps
+                    bool others = hit < 0 && Cfg.CtrlOthers && (mods & Hotkeys.Ctrl) != 0;
+                    if (others) hit = FindHotkey(vk, mods & ~Hotkeys.Ctrl, 2);
+                    if (hit >= 0)
                     {
-                        if (hkVk[i] != vk) continue;
-                        int mods = Hotkeys.CurrentMods();
-                        if (mods != hkMods[i]) continue;
-                        if (i == 3) Engine.NextOutput(Native.GetForegroundWindow());
-                        else Engine.OnKey(ActionVk[i], Native.GetForegroundWindow(), true);
+                        if (hit == 3) Engine.NextOutput(Native.GetForegroundWindow());
+                        else Engine.OnKey(ActionVk[hit], Native.GetForegroundWindow(), true, others);
                         swallowUp.Add(vk);
                         Hotkeys.MaskMenu(mods);
                         return new IntPtr(1);
@@ -190,6 +196,12 @@ namespace FocusMixer
                 }
             }
             return Native.CallNextHookEx(hook, nCode, wParam, lParam);
+        }
+
+        int FindHotkey(int vk, int mods, int count)
+        {
+            for (int i = 0; i < count; i++) if (hkVk[i] == vk && hkMods[i] == mods) return i;
+            return -1;
         }
 
         // Runs inside the hook (UI thread): only set fields here, save afterwards
@@ -332,7 +344,9 @@ namespace FocusMixer
             if (d.TryGetValue("intercept", out v)) Cfg.Intercept = Convert.ToBoolean(v);
             if (d.TryGetValue("muteKey", out v)) Cfg.MuteKey = Convert.ToBoolean(v);
             if (d.TryGetValue("unmute", out v)) Cfg.UnmuteOnChange = Convert.ToBoolean(v);
-            if (d.TryGetValue("keepMaster", out v)) Cfg.KeepMaster = Convert.ToBoolean(v);
+            if (d.TryGetValue("ctrlOthers", out v)) Cfg.CtrlOthers = Convert.ToBoolean(v);
+            if (d.TryGetValue("keepMaster", out v)) Engine.SetKeepMaster(Convert.ToBoolean(v));
+            if (d.TryGetValue("cycleDevices", out v)) Cfg.CycleDevices = (List<string>)v;
             if (d.TryGetValue("osd", out v)) Cfg.Osd = Convert.ToBoolean(v);
             if (d.TryGetValue("openOnStart", out v)) Cfg.OpenOnStart = Convert.ToBoolean(v);
             if (d.TryGetValue("osdPos", out v))

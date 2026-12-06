@@ -355,17 +355,14 @@ namespace FocusMixer
         public Color Bg, Stroke, Text, Dim, Accent, Box, Track, Muted, Hover;
 
         /// <summary>Set by the host: the design currently chosen in the settings.</summary>
-        public static Func<string> Design = () => "fluent";
+        public static Func<string> Design = () => "system";
 
         public static Palette Current
         {
             get
             {
-                string d = Design();
-                if (d == "midnight") return Make(0x1E2235, 0x8C96FF, 0x33, 0xFFFFFF, 0xAAB0D0, 0x8B7CF6, 0x262B42, 0x2C3150, 0xFF8C9B, true);
-                if (d == "light") return Make(0xFFFFFF, 0x141E3C, 0x1A, 0x1B1D2E, 0x6F7699, 0x6C5CE7, 0xEFEDFD, 0xE3E4EF, 0xC42B1C, false);
-                // fluent: Windows 11 grays, light or dark like Windows, with the Windows accent color
-                bool dark = WindowsDark();
+                // Windows 11 grays with the Windows accent color
+                bool dark = IsDark(Design());
                 var p = dark
                     ? Make(0x2B2B2B, 0xFFFFFF, 0x1A, 0xFFFFFF, 0xC5C5C5, 0x4CC2FF, 0x3A3A3A, 0x3A3A3A, 0xFF99A4, true)
                     : Make(0xFBFBFB, 0x000000, 0x1A, 0x1A1A1A, 0x5F5F5F, 0x005FB8, 0xEDEDED, 0xD6D6D6, 0xC42B1C, false);
@@ -388,7 +385,9 @@ namespace FocusMixer
 
         static Color C(int rgb) { return Color.FromArgb(255, Color.FromArgb(rgb)); }
 
-        public static bool WindowsDark()
+        public static bool IsDark(string design) { return design == "dark" || (design != "light" && WindowsDark()); }
+
+        static bool WindowsDark()
         {
             try
             {
