@@ -34,6 +34,7 @@ namespace FocusMixer.Ui
         bool closed, rendering, polling, pollAgain;
         int lastChange = -1;
         static string lastPage = "mixer";   // survives closing and reopening the window
+        static System.Drawing.Icon ico;     // kept: once collected, the taskbar button loses its icon
 
         internal MainWindow(Host host)
         {
@@ -48,15 +49,13 @@ namespace FocusMixer.Ui
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             try
             {
-                var ico = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+                ico = ico ?? System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
                 if (ico != null) AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(ico.Handle));
             }
             catch { }
             TitleIcon.Source = Bitmap(AppIcon.Png(64));
+            Center();
             double scale = GetDpiForWindow(hwnd) / 96.0;
-            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            int w = Math.Min((int)(1180 * scale), area.Width), h = Math.Min((int)(800 * scale), area.Height);
-            AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
             var presenter = AppWindow.Presenter as OverlappedPresenter;
             if (presenter != null) { presenter.PreferredMinimumWidth = (int)(940 * scale); presenter.PreferredMinimumHeight = (int)(600 * scale); }
 
@@ -112,20 +111,54 @@ namespace FocusMixer.Ui
             pollTimer = DispatcherQueue.CreateTimer();
             pollTimer.Interval = TimeSpan.FromMilliseconds(300);
             pollTimer.Tick += (s, e) => Poll();
-            pollTimer.Start();
             levelTimer = DispatcherQueue.CreateTimer();
             levelTimer.Interval = TimeSpan.FromMilliseconds(33);
             levelTimer.Tick += (s, e) => PollLevels();
-            levelTimer.Start();
-            CompositionTarget.Rendering += DrawLevels;
+            AppWindow.Closing += (s, e) => { e.Cancel = true; HideToTray(); };
             Closed += (s, e) =>
             {
                 closed = true;
-                pollTimer.Stop(); levelTimer.Stop();
-                CompositionTarget.Rendering -= DrawLevels;
+                StopLive();
                 Theme.Settings.ColorValuesChanged -= OnSystemColors;
             };
+            StartLive();
+        }
+
+        void StartLive()
+        {
+            pollTimer.Start(); levelTimer.Start();
+            CompositionTarget.Rendering += DrawLevels;
             Poll();
+        }
+
+        void StopLive()
+        {
+            pollTimer.Stop(); levelTimer.Stop();
+            CompositionTarget.Rendering -= DrawLevels;
+        }
+
+        // Closing only hides the window: WinUI never frees a closed one (about 5 MB each time it was opened)
+        bool hidden;
+
+        void HideToTray()
+        {
+            hidden = true;
+            StopLive();
+            // an open question must not still be there the next time
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot))
+                if (popup.Child is ContentDialog d) d.Hide();
+            AppWindow.Hide();
+            updLater = "";
+            engine.Post(engine.GuiClosed);
+            ((XamlApp)Application.Current).TrimMemory(1500);
+        }
+
+        void Center()
+        {
+            double scale = GetDpiForWindow(hwnd) / 96.0;
+            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            int w = Math.Min((int)(1180 * scale), area.Width), h = Math.Min((int)(800 * scale), area.Height);
+            AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
         }
 
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
@@ -134,7 +167,13 @@ namespace FocusMixer.Ui
         public void Present()
         {
             var p = AppWindow.Presenter as OverlappedPresenter;
-            if (p != null && p.State == OverlappedPresenterState.Minimized) p.Restore();
+            if (p != null && (hidden ? p.State != OverlappedPresenterState.Restored : p.State == OverlappedPresenterState.Minimized)) p.Restore();
+            if (hidden)
+            {
+                hidden = false;
+                Center(); // its monitor may be gone by now
+                StartLive();
+            }
             Activate();
             Native.SetForegroundWindow(hwnd);
         }

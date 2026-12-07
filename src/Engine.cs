@@ -195,6 +195,9 @@ namespace FocusMixer
         bool saveSettings;
         DateTime nextLockCheck;
 
+        /// <summary>The window was hidden: the next time it opens counts as freshly opened.</summary>
+        public void GuiClosed() { guiHwnd = IntPtr.Zero; }
+
         /// <summary>The mixer window (or its tray menu) is in front: it must never become the target.</summary>
         bool IsGuiWindow(IntPtr hwnd)
         {

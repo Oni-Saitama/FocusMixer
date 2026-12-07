@@ -66,7 +66,16 @@ namespace FocusMixer
             if (alpha == 0) alpha = 1;
             Apply();
             if (!Visible) Show();
+            BringToTop();
             timer.Start();
+        }
+
+        // Windows can push the overlay behind normal windows although it is still marked topmost.
+        // Only leaving and re-entering the topmost group brings it back (flags: no move, no size, no activate)
+        void BringToTop()
+        {
+            Native.SetWindowPos(Handle, new IntPtr(-2), 0, 0, 0, 0, 0x13);
+            Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
         }
 
         void OnTick(object sender, EventArgs e)

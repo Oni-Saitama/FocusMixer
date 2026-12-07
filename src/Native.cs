@@ -124,6 +124,12 @@ namespace FocusMixer
             return result;
         }
 
+        // ---------- Memory ----------
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll", EntryPoint = "K32EmptyWorkingSet")]
+        public static extern bool EmptyWorkingSet(IntPtr process);
+
         // ---------- Icons ----------
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         public static extern int SHDefExtractIcon(string iconFile, int index, uint flags, out IntPtr large, out IntPtr small, uint iconSize);
@@ -143,6 +149,9 @@ namespace FocusMixer
             try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch { }
             try { SetProcessDPIAware(); } catch { }
         }
+
+        [DllImport("user32.dll")]
+        public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
         // ---------- Layered Window ----------
         [StructLayout(LayoutKind.Sequential)]

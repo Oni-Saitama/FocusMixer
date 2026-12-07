@@ -1,11 +1,12 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 
 namespace FocusMixer.Ui
 {
     /// <summary>
     /// The WinUI application. It runs for as long as the mixer runs (mostly with no window, in the tray);
-    /// the window is created when it is opened and dropped when it is closed.
+    /// the window is created when it is first opened and hidden when it is closed.
     /// </summary>
     public partial class XamlApp : Application
     {
@@ -30,8 +31,9 @@ namespace FocusMixer.Ui
                 // not in the constructor: Resources is not ready there yet
                 Theme.Register(Resources);
                 Host = new Host(trayOnly, updated, ShowWindow, Exit);
-                Host.WindowOpen = () => window != null;
+                Host.WindowOpen = () => window != null && window.AppWindow.IsVisible;
                 if (!trayOnly && Host.Cfg.OpenOnStart) ShowWindow();
+                else TrimMemory(10000); // after the update check
             }
             catch (Exception ex) { Program.Log("Start: " + ex); throw; }
         }
@@ -40,6 +42,15 @@ namespace FocusMixer.Ui
         {
             if (window == null) Track(new MainWindow(Host));
             window.Present();
+        }
+
+        /// <summary>Without a window most of the memory is not needed: give it back to Windows.</summary>
+        internal async void TrimMemory(int delayMs)
+        {
+            await Task.Delay(delayMs);
+            if (Host.WindowOpen()) return;
+            GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+            Native.EmptyWorkingSet(Native.GetCurrentProcess());
         }
 
         void Track(MainWindow w)

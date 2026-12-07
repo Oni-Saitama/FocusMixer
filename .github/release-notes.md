@@ -1,15 +1,8 @@
-## Focus Mixer 1.2.0
-
-## New
-- **Lock single apps:** the new lock button next to mute keeps an app at its volume. The wheel, keys and other programs no longer change it, only its slider in the mixer does.
-- **Turn everything else down:** hold **Ctrl** while using the wheel or volume keys to change all apps except the one in the foreground. Turn it on under **Settings**.
-- **Hold the Windows volume at any value**, not just 100 %.
-- **Choose your output devices:** pick which devices the output device shortcut cycles through.
-- **Designs are now System, Dark and Light.** System follows Windows. Midnight has been removed; if you used it, you get Dark.
+## Focus Mixer 1.2.1
 
 ## Fixes
-- Text is easier to read in the dark and light designs.
-- The **Focus** badge no longer shows on an app while Focus Mixer itself is in front.
+- **Much less memory:** opening and closing the window no longer uses more memory each time. In the tray, Focus Mixer now needs about 5–15 MB instead of up to 80 MB.
+- The overlay could end up hidden behind other windows. It now always comes to the front.
 
 ## Install
 Focus Mixer offers the update itself – or download `FocusMixer.exe` below.
