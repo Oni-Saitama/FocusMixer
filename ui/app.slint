@@ -1,0 +1,725 @@
+import { ScrollView, Palette } from "std-widgets.slint";
+import { Theme, Tr, Icon, Label, Dim, Card, Button, IconButton, Toggle, VolumeSlider, Meter, Dropdown, Choice } from "theme.slint";
+export { Theme, Tr }
+
+export struct AppRow {
+    key: string, name: string, icon: image, has-icon: bool, volume: int, muted: bool,
+    active: bool, focused: bool, locked: bool, system: bool, lockable: bool,
+}
+export struct Hero {
+    known: bool, has-audio: bool, name: string, icon: image, has-icon: bool,
+    volume: int, muted: bool, active: bool, locked: bool,
+}
+export struct LogRow { time: string, name: string, icon: image, has-icon: bool, kind: string, from: int, to: int, muted: bool }
+export struct HotkeyRow { action: string, parts: [string], capturing: bool, error: bool, warn: bool }
+export struct Options {
+    step: int, intercept: bool, mute-key: bool, unmute: bool, ctrl-others: bool, silent-others: bool, keep-master: bool,
+    osd: bool, osd-list: bool, osd-pos: string, open-on-start: bool, autostart: bool, language: string, check-updates: bool, design: string,
+}
+export struct Update { status: string, text: string, headline: string, notes: string, error: string, progress: int, button: string, can-install: bool }
+
+// Everything the window shows and everything it can ask for; filled and answered by src/window.rs
+export global Api {
+    in-out property <string> page: "mixer";
+    in property <[AppRow]> apps;
+    in property <[float]> levels;
+    in property <float> hero-level;
+    in property <Hero> hero;
+    in property <int> master;
+    in property <bool> has-output;
+    in property <string> device;
+    in property <string> device-icon;
+    in property <bool> keys-active;
+    in property <[Choice]> devices;
+    in property <[Choice]> cycle;
+    in property <string> cycle-text;
+    in property <[Choice]> languages;
+    in property <[LogRow]> log;
+    in property <[HotkeyRow]> hotkeys;
+    in property <Options> options;
+    in property <Update> update;
+    in property <string> version;
+    in-out property <string> dialog; // "" | clear | quit | update
+
+    callback set-volume(string, int);
+    callback set-mute(string, bool);
+    callback set-lock(string, bool);
+    callback set-bool(string, bool);
+    callback set-text(string, string);
+    callback set-output(string);
+    callback set-cycle(string, bool);
+    callback capture(string, bool);
+    callback clear-hotkey(string);
+    callback test-osd();
+    callback clear-log();
+    callback quit();
+    callback check-update();
+    callback install-update();
+    callback open-release();
+    callback dismiss-update();
+}
+
+component NavItem inherits Rectangle {
+    in property <string> page;
+    in property <string> icon;
+    in property <string> text;
+    property <bool> active: Api.page == page;
+    height: 40px;
+    border-radius: 10px;
+    background: active ? Theme.card : ta.has-hover ? Theme.hover : transparent;
+    accessible-role: tab;
+    accessible-label: Tr.t(text);
+    accessible-item-selected: active;
+    accessible-action-default => { Api.page = root.page; }
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 14px; spacing: 14px;
+        Icon { text: root.icon; color: root.active ? Theme.accent-text : Theme.dim; font-size: 17px; }
+        Label { text: Tr.t(root.text); font-weight: root.active ? 600 : 400; horizontal-stretch: 1; accessible-role: none; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { Api.page = root.page; } }
+    fs := FocusScope {
+        focus-on-click: false;
+        property <bool> by-key;
+        focus-gained(r) => { by-key = r == FocusReason.tab-navigation; }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { Api.page = root.page; return accept; }
+            return reject;
+        }
+        Rectangle {
+            border-radius: 10px;
+            border-width: fs.has-focus && fs.by-key ? 2px : 0px;
+            border-color: Theme.accent-text;
+        }
+    }
+}
+
+component SideLabel inherits Text {
+    color: Theme.accent-text;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+component Sidebar inherits Rectangle {
+    width: 264px;
+    border-radius: 18px;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 12px;
+        HorizontalLayout { padding-left: 14px; padding-top: 8px; padding-bottom: 8px; SideLabel { text: Tr.t("Bereiche"); } }
+        VerticalLayout {
+            spacing: 4px;
+            NavItem { page: "mixer"; icon: "\u{E9E9}"; text: "Mixer"; }
+            NavItem { page: "log"; icon: "\u{E81C}"; text: "Aktivität"; }
+            NavItem { page: "settings"; icon: "\u{E713}"; text: "Einstellungen"; }
+        }
+        HorizontalLayout { padding-left: 14px; padding-top: 20px; padding-bottom: 8px; SideLabel { text: Tr.t("Programm"); } }
+        NavItem { page: "info"; icon: "\u{E946}"; text: "Info"; }
+        Rectangle { vertical-stretch: 1; }
+
+        Card {
+            height: status.preferred-height;
+            status := VerticalLayout {
+                padding: 16px; spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Api.keys-active ? Theme.accent : Theme.critical; }
+                    }
+                    Dim { text: Tr.t(Api.keys-active ? "Lautstärketasten aktiv" : "Lautstärketasten aus"); horizontal-stretch: 1; overflow: elide; color: Theme.text; }
+                }
+                HorizontalLayout {
+                    Dim { text: "Windows"; font-size: 14px; vertical-alignment: bottom; horizontal-stretch: 1; }
+                    Label { text: Api.master + " %"; font-size: 22px; font-weight: 300; }
+                }
+                Meter { level: Api.master / 100; }
+                Rectangle { height: 2px; }
+                Dim { text: Tr.t("Ausgabegerät"); }
+                Dropdown {
+                    choices: Api.devices;
+                    text: Api.device;
+                    icon: Api.device-icon;
+                    label: Tr.t("Ausgabegerät wählen");
+                    enabled: Api.devices.length > 0;
+                    upwards: true;
+                    list-width: 320px;
+                    chosen(id, _) => { Api.set-output(id); }
+                    grow-right: true;
+                }
+            }
+        }
+    }
+}
+
+component Page inherits Rectangle {
+    in property <string> title;
+    in property <string> lead;
+    // pages stay readable on wide windows
+    property <length> side: 36px + max(0px, (self.width - 1040px) / 2);
+    ScrollView {
+        width: 100%; height: 100%;
+        content-width: self.width;
+        content-height: max(self.height, body.preferred-height);
+        body := VerticalLayout {
+            width: root.width;
+            alignment: start;
+            padding-left: root.side; padding-right: root.side; padding-top: 28px; padding-bottom: 36px;
+            spacing: 6px;
+            Text { text: root.title; color: Theme.text; font-size: 28px; font-weight: 600; accessible-role: text; }
+            Dim { text: root.lead; font-size: 14px; wrap: word-wrap; }
+            @children
+        }
+    }
+}
+
+component Section inherits VerticalLayout {
+    in property <string> text;
+    padding-top: 20px; padding-bottom: 4px;
+    Label { text: root.text; font-weight: 600; }
+}
+
+component SubSection inherits VerticalLayout {
+    in property <string> text;
+    in property <string> desc;
+    padding-top: 12px; padding-bottom: 4px; spacing: 2px;
+    Label { text: root.text; font-weight: 600; }
+    Dim { text: root.desc; wrap: word-wrap; }
+}
+
+component SettingCard inherits Card {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> desc;
+    in property <string> message;
+    in property <color> message-color;
+    HorizontalLayout {
+        padding: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 16px;
+        Icon { text: root.icon; font-size: 20px; width: 24px; }
+        VerticalLayout {
+            alignment: center; spacing: 2px;
+            horizontal-stretch: 1;
+            min-height: 42px;
+            Label { text: root.title; wrap: word-wrap; }
+            Dim { text: root.desc; wrap: word-wrap; }
+            if root.message != "": Dim { text: root.message; wrap: word-wrap; color: root.message-color; }
+        }
+        @children
+    }
+}
+
+component Centered inherits VerticalLayout { alignment: center; horizontal-stretch: 0; }
+
+component ToggleCard inherits SettingCard {
+    in property <string> key;
+    in property <bool> on;
+    Centered { Toggle { on: root.on; label: root.title; toggled(v) => { Api.set-bool(root.key, v); } } }
+}
+
+component AppIcon inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> glyph: "\u{E767}";
+    in property <length> size: 28px;
+    in property <color> glyph-color: Theme.text;
+    if has-icon: Image { width: root.size; height: root.size; source: root.icon; image-rendering: smooth; accessible-role: none; }
+    if !has-icon: Icon { text: root.glyph; font-size: root.size * 0.65; color: root.glyph-color; }
+}
+
+global Symbols {
+    public pure function mute(m: bool) -> string { m ? "\u{E74F}" : "\u{E767}" }
+    public pure function mute-tip(m: bool) -> string { Tr.t(m ? "Ton einschalten" : "Stummschalten") }
+    public pure function lock(l: bool) -> string { l ? "\u{E72E}" : "\u{E785}" }
+    public pure function lock-tip(l: bool) -> string { Tr.t(l ? "Festsetzung aufheben" : "Lautstärke festsetzen") }
+}
+
+component HeroCard inherits Rectangle {
+    property <Hero> h: Api.hero;
+    border-radius: 18px;
+    background: Theme.accent;
+    VerticalLayout {
+        padding: 24px; spacing: 18px;
+        HorizontalLayout {
+            spacing: 18px;
+            AppIcon {
+                width: 60px; height: 60px;
+                border-radius: 16px;
+                background: Theme.on-accent.with-alpha(0.16);
+                icon: root.h.icon; has-icon: root.h.has-icon; size: 36px;
+                glyph: root.h.known ? "\u{E767}" : "\u{E7C9}";
+                glyph-color: Theme.on-accent;
+            }
+            VerticalLayout {
+                alignment: center; spacing: 2px;
+                horizontal-stretch: 1;
+                Dim { text: Tr.t("Ziel des Lautstärkerads"); color: Theme.on-accent.with-alpha(0.85); }
+                Label { text: root.h.known ? root.h.name : Tr.t("Noch keine App im Fokus"); font-size: 20px; font-weight: 600; overflow: elide; color: Theme.on-accent; }
+                Dim {
+                    color: Theme.on-accent.with-alpha(0.85);
+                    overflow: elide;
+                    text: Tr.t(!root.h.known ? "Klicke ein Programm an, dann erscheint es hier."
+                        : !root.h.has-audio && Api.options.silent-others ? "Spielt gerade keinen Ton ab – das Rad regelt alle anderen Apps."
+                        : !root.h.has-audio ? "Spielt gerade keinen Ton ab – das Rad wirkt, sobald Ton läuft."
+                        : root.h.muted ? "Stummgeschaltet" : root.h.active ? "Spielt gerade Ton ab" : "Bereit");
+                }
+            }
+            Label { text: root.h.has-audio ? root.h.volume + " %" : "–"; font-size: 48px; font-weight: 300; color: Theme.on-accent; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            Centered {
+                horizontal-stretch: 1;
+                VolumeSlider {
+                    value: root.h.has-audio ? root.h.volume : 0;
+                    step: Api.options.step;
+                    enabled: root.h.has-audio;
+                    on-hero: true;
+                    label: Tr.t("Lautstärke der fokussierten App");
+                    moved(v) => { Api.set-volume("@focus", v); }
+                }
+            }
+            IconButton { on-hero: true; enabled: root.h.has-audio; on: root.h.muted; icon: Symbols.mute(root.h.muted); tip: Symbols.mute-tip(root.h.muted); clicked => { Api.set-mute("@focus", !root.h.muted); } }
+            IconButton { on-hero: true; enabled: root.h.has-audio; on: root.h.locked; icon: Symbols.lock(root.h.locked); tip: Symbols.lock-tip(root.h.locked); clicked => { Api.set-lock("@focus", !root.h.locked); } }
+        }
+        Meter { on-hero: true; level: Api.hero-level; }
+    }
+}
+
+component AppCard inherits Card {
+    in property <AppRow> app;
+    in property <float> level;
+    HorizontalLayout {
+        padding: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 16px;
+        Centered { AppIcon { width: 32px; height: 32px; icon: root.app.icon; has-icon: root.app.has-icon; glyph: root.app.system ? "\u{EA8F}" : "\u{E767}"; } }
+        VerticalLayout {
+            alignment: center; spacing: 4px;
+            horizontal-stretch: 1;
+            min-height: 42px;
+            HorizontalLayout {
+                spacing: 8px; alignment: start;
+                Label { text: root.app.name; overflow: elide; max-width: 260px; }
+                if root.app.focused: Rectangle {
+                    border-radius: 6px;
+                    background: Theme.accent-soft;
+                    HorizontalLayout { padding-left: 8px; padding-right: 8px; Dim { text: Tr.t("Fokus"); color: Theme.accent-text; } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px; alignment: start;
+                Dim { text: Tr.t(root.app.muted ? "Stumm" : root.app.active ? "Spielt" : "Ruhig"); min-width: 52px; }
+                Centered { Meter { width: 120px; level: root.level; } }
+            }
+        }
+        Centered {
+            VolumeSlider {
+                width: Theme.slider;
+                value: root.app.volume;
+                step: Api.options.step;
+                label: Tr.t("Lautstärke") + " " + root.app.name;
+                moved(v) => { Api.set-volume(root.app.key, v); }
+            }
+        }
+        Dim { text: root.app.volume + " %"; font-size: 14px; width: 48px; horizontal-alignment: right; }
+        Centered { IconButton { on: root.app.muted; icon: Symbols.mute(root.app.muted); tip: Symbols.mute-tip(root.app.muted) + " " + root.app.name; clicked => { Api.set-mute(root.app.key, !root.app.muted); } } }
+        Centered { IconButton { on: root.app.locked; enabled: root.app.lockable; icon: Symbols.lock(root.app.locked); tip: Symbols.lock-tip(root.app.locked) + " " + root.app.name; clicked => { Api.set-lock(root.app.key, !root.app.locked); } } }
+    }
+}
+
+component EmptyCard inherits Card {
+    in property <string> title;
+    in property <string> desc;
+    VerticalLayout {
+        padding: 20px; spacing: 4px;
+        Label { text: root.title; font-weight: 600; }
+        Dim { text: root.desc; wrap: word-wrap; }
+    }
+}
+
+component MixerPage inherits Page {
+    title: Tr.t("Mixer");
+    lead: Tr.t("Dreh am Lautstärkerad deiner Tastatur – geändert wird nur die App, die gerade im Vordergrund ist.");
+    VerticalLayout { padding-top: 14px; HeroCard { } }
+    Section { text: Tr.t("Ausgabe"); }
+    SettingCard {
+        icon: "\u{E7F4}";
+        title: Tr.t("Windows-Lautstärke");
+        desc: Api.has-output ? Api.device : Tr.t("Kein Ausgabegerät gefunden");
+        Centered { VolumeSlider { width: Theme.slider; value: Api.master; step: Api.options.step; enabled: Api.has-output; label: Tr.t("Windows-Lautstärke"); moved(v) => { Api.set-volume("@master", v); } } }
+        Dim { text: Api.master + " %"; font-size: 14px; width: 48px; horizontal-alignment: right; }
+        Dim { text: Tr.f("Auf {v} % halten", "v", Api.master); }
+        Centered { Toggle { with-text: false; on: Api.options.keep-master; label: Tr.t("Windows-Lautstärke festhalten"); toggled(v) => { Api.set-bool("keepMaster", v); } } }
+    }
+    Section { text: Tr.t("Apps mit Ton"); }
+    for app[i] in Api.apps: AppCard { app: app; level: Api.levels[i]; }
+    if Api.apps.length == 0: EmptyCard { title: Tr.t("Gerade keine Audio-Apps"); desc: Tr.t("Sobald ein Programm Ton abspielt, taucht es hier auf."); }
+}
+
+component LogPage inherits Page {
+    title: Tr.t("Aktivität");
+    lead: Tr.t("Die letzten Lautstärke-Änderungen – vom Rad und aus dieser Oberfläche.");
+    HorizontalLayout {
+        padding-top: 18px; padding-bottom: 6px;
+        Label { text: Tr.t("Verlauf"); font-weight: 600; horizontal-stretch: 1; }
+        Button { text: Tr.t("Leeren"); icon: "\u{E74D}"; enabled: Api.log.length > 0; clicked => { Api.dialog = "clear"; } }
+    }
+    if Api.log.length == 0: EmptyCard { title: Tr.t("Noch nichts passiert"); desc: Tr.t("Dreh am Lautstärkerad – jede Änderung landet hier."); }
+    if Api.log.length > 0: Card {
+        VerticalLayout {
+            for l[i] in Api.log: Rectangle {
+                height: 44px;
+                if i > 0: Rectangle { y: 0; height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding-left: 16px; padding-right: 16px; spacing: 12px;
+                    Dim { text: l.time; width: 64px; }
+                    AppIcon { width: 20px; icon: l.icon; has-icon: l.has-icon; size: 20px; }
+                    Label { text: l.name; overflow: elide; horizontal-stretch: 1; }
+                    if l.kind == "mute": Label { text: Tr.t(l.muted ? "Stumm geschaltet" : "Ton wieder an"); }
+                    if l.kind != "mute": HorizontalLayout {
+                        spacing: 8px;
+                        Dim { text: l.from + " %"; font-size: 14px; }
+                        Dim { text: "→"; font-size: 14px; }
+                        Label { text: l.to + " %"; font-weight: 600; }
+                    }
+                    HorizontalLayout {
+                        width: 110px; alignment: end;
+                        Centered {
+                            Rectangle {
+                                border-radius: 6px;
+                                background: l.kind == "wheel" || l.kind == "shortcut" ? Theme.accent-soft : Theme.hover;
+                                HorizontalLayout {
+                                    padding: 3px; padding-left: 8px; padding-right: 8px;
+                                    Dim { color: Theme.text; text: Tr.t(l.kind == "mute" ? "Stumm" : l.kind == "wheel" ? "Rad" : l.kind == "shortcut" ? "Tastenkürzel" : "Oberfläche"); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Keycap inherits Rectangle {
+    in property <string> text;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.hover;
+    HorizontalLayout { padding: 4px; padding-left: 9px; padding-right: 9px; Dim { text: root.text; color: Theme.text; font-weight: 600; } }
+}
+
+component SettingsPage inherits Page {
+    property <[{action: string, icon: string, title: string, desc: string}]> actions: [
+        { action: "up", icon: "\u{E710}", title: "Lauter", desc: "Macht die App im Vordergrund lauter." },
+        { action: "down", icon: "\u{E738}", title: "Leiser", desc: "Macht die App im Vordergrund leiser." },
+        { action: "mute", icon: "\u{E74F}", title: "Stumm an/aus", desc: "Schaltet die App im Vordergrund stumm oder wieder laut." },
+        { action: "device", icon: "\u{E7F5}", title: "Ausgabegerät wechseln", desc: "Springt zum nächsten Ausgabegerät, z. B. von Lautsprechern zu Kopfhörern." },
+    ];
+    property <Options> o: Api.options;
+    title: Tr.t("Einstellungen");
+    lead: Tr.t("Werden sofort übernommen und gespeichert.");
+
+    Section { text: Tr.t("Lautstärkerad & Tastenkürzel"); }
+    SettingCard {
+        icon: "\u{E9E9}";
+        title: Tr.t("Schrittweite");
+        desc: Tr.t("Um wie viel Prozent sich die App pro Raste am Rad oder pro Tastendruck ändert.");
+        Centered {
+            Dropdown {
+                label: Tr.t("Schrittweite"); text: root.o.step + " %"; list-width: 120px;
+                choices: [
+                    { id: "1", text: "1 %", checked: root.o.step == 1 }, { id: "2", text: "2 %", checked: root.o.step == 2 },
+                    { id: "5", text: "5 %", checked: root.o.step == 5 }, { id: "10", text: "10 %", checked: root.o.step == 10 },
+                ];
+                chosen(id, _) => { Api.set-text("step", id); }
+            }
+        }
+    }
+    SubSection { text: Tr.t("Lautstärkerad & Lautstärketasten"); desc: Tr.t("Ein Lautstärkerad und Lauter-/Leiser-Tasten (z. B. Fn + F11/F12) funktionieren gleich."); }
+    ToggleCard { key: "intercept"; on: root.o.intercept; icon: "\u{E767}"; title: Tr.t("Lauter/Leiser steuert die fokussierte App"); desc: Tr.t("Rad oder Tasten ändern nur die App im Vordergrund, nicht mehr die Windows-Lautstärke."); }
+    ToggleCard { key: "muteKey"; on: root.o.mute-key; icon: "\u{E74F}"; title: Tr.t("Stummtaste schaltet die App stumm"); desc: Tr.t("Sonst bleibt die Stummtaste bei Windows."); }
+    ToggleCard { key: "unmute"; on: root.o.unmute; icon: "\u{E994}"; title: Tr.t("Lauter/Leiser hebt die Stummschaltung auf"); desc: Tr.t("Sonst bleibt eine stummgeschaltete App stumm, bis du sie selbst wieder einschaltest."); }
+    ToggleCard { key: "silentOthers"; on: root.o.silent-others; icon: "\u{E74F}"; title: Tr.t("Ohne Ton im Vordergrund alle anderen Apps regeln"); desc: Tr.t("Spielt die App im Vordergrund keinen Ton ab, werden alle anderen leiser, lauter oder stumm."); }
+    ToggleCard { key: "ctrlOthers"; on: root.o.ctrl-others; icon: "\u{E71D}"; title: Tr.t("Strg + Lauter/Leiser/Stumm regelt alle anderen Apps"); desc: Tr.t("Mit gedrückter Strg-Taste wird alles außer der App im Vordergrund leiser, lauter oder stumm."); }
+
+    SubSection { text: Tr.t("Tastenkürzel"); desc: Tr.t("Für Tastaturen ohne Lautstärkerad – wirken immer auf die App im Vordergrund."); }
+    for a[i] in root.actions: SettingCard {
+        property <HotkeyRow> hk: Api.hotkeys[i];
+        icon: a.icon;
+        title: Tr.t(a.title);
+        desc: Tr.t(a.desc);
+        message: hk.error ? Tr.t("Diese Taste ist schon die Lautstärketaste.") : hk.warn ? Tr.t("Hinweis: Diese Taste funktioniert dann in anderen Programmen nicht mehr.") : "";
+        message-color: hk.error ? Theme.critical : Theme.caution;
+        if hk.capturing: Label { text: Tr.t("Drücke jetzt die Tasten … (Esc bricht ab)"); color: Theme.accent-text; }
+        if !hk.capturing && hk.parts.length == 0: Dim { text: Tr.t("Nicht belegt"); }
+        if !hk.capturing && hk.parts.length > 0: Centered {
+            HorizontalLayout {
+                spacing: 5px;
+                for part[n] in hk.parts: HorizontalLayout {
+                    spacing: 5px;
+                    if n > 0: Dim { text: "+"; }
+                    Keycap { text: part; }
+                }
+            }
+        }
+        Centered {
+            Button {
+                primary: hk.capturing;
+                text: Tr.t(hk.capturing ? "Abbrechen" : hk.parts.length > 0 ? "Ändern" : "Festlegen");
+                clicked => { Api.capture(a.action, !hk.capturing); }
+            }
+        }
+        if !hk.capturing && hk.parts.length > 0: Centered { IconButton { icon: "\u{E711}"; tip: Tr.t("Entfernen"); clicked => { Api.clear-hotkey(a.action); } } }
+    }
+    SettingCard {
+        icon: "\u{E8FD}";
+        title: Tr.t("Geräte für den Wechsel");
+        desc: Tr.t("Zwischen diesen Geräten springt das Tastenkürzel „Ausgabegerät wechseln“.");
+        Centered { Dropdown { width: 200px; list-width: 340px; multi: true; enabled: Api.cycle.length > 0; label: Tr.t("Geräte für den Wechsel"); text: Api.cycle-text; choices: Api.cycle; chosen(id, on) => { Api.set-cycle(id, on); } } }
+    }
+
+    Section { text: "Windows"; }
+    SettingCard {
+        icon: "\u{E72E}";
+        title: Tr.t("Windows-Lautstärke festhalten");
+        desc: Tr.t("Stell den gewünschten Wert ein. Ändert ihn ein anderes Programm, setzt der Mixer ihn sofort zurück.");
+        Centered { VolumeSlider { width: 160px; value: Api.master; step: Api.options.step; enabled: Api.has-output; label: Tr.t("Windows-Lautstärke"); moved(v) => { Api.set-volume("@master", v); } } }
+        Dim { text: Api.master + " %"; font-size: 14px; width: 48px; horizontal-alignment: right; }
+        Centered { Toggle { on: root.o.keep-master; label: Tr.t("Windows-Lautstärke festhalten"); toggled(v) => { Api.set-bool("keepMaster", v); } } }
+    }
+    ToggleCard { key: "autostart"; on: root.o.autostart; icon: "\u{E7E8}"; title: Tr.t("Mit Windows starten"); desc: Tr.t("Startet unsichtbar im Infobereich der Taskleiste."); }
+    ToggleCard { key: "openOnStart"; on: root.o.open-on-start; icon: "\u{E737}"; title: Tr.t("Fenster beim Programmstart öffnen"); desc: Tr.t("Beim Autostart bleibt das Fenster immer zu."); }
+    ToggleCard { key: "checkUpdates"; on: root.o.check-updates; icon: "\u{E895}"; title: Tr.t("Beim Start nach Updates suchen"); desc: Tr.t("Fragt bei GitHub nach einer neuen Version. Dabei werden keine persönlichen Daten gesendet."); }
+
+    Section { text: Tr.t("Darstellung"); }
+    SettingCard {
+        icon: "\u{E790}";
+        title: Tr.t("Design");
+        desc: Tr.t("System folgt dem hellen oder dunklen Modus von Windows.");
+        Centered {
+            Dropdown {
+                width: 200px; label: Tr.t("Design");
+                text: Tr.t(root.o.design == "dark" ? "Dunkel" : root.o.design == "light" ? "Hell" : "System");
+                choices: [
+                    { id: "system", text: Tr.t("System"), checked: root.o.design == "system" },
+                    { id: "dark", text: Tr.t("Dunkel"), checked: root.o.design == "dark" },
+                    { id: "light", text: Tr.t("Hell"), checked: root.o.design == "light" },
+                ];
+                chosen(id, _) => { Api.set-text("design", id); }
+            }
+        }
+    }
+    SettingCard {
+        icon: "\u{E774}";
+        title: Tr.t("Sprache");
+        desc: Tr.t("Automatisch folgt der Windows-Sprache.");
+        Centered { Dropdown { width: 200px; upwards: true; label: Tr.t("Sprache"); text: root.o.language; choices: Api.languages; chosen(id, _) => { Api.set-text("language", id); } } }
+    }
+
+    Section { text: Tr.t("Einblendung"); }
+    ToggleCard { key: "osd"; on: root.o.osd; icon: "\u{E7F4}"; title: Tr.t("Einblendung beim Ändern der Lautstärke"); desc: Tr.t("Zeigt kurz App-Name und neue Lautstärke an."); }
+    ToggleCard { key: "osdList"; on: root.o.osd-list; icon: "\u{E8FD}"; title: Tr.t("Jede App in der Einblendung auflisten"); desc: Tr.t("Werden alle anderen Apps geregelt, steht jede mit ihrer Lautstärke in der Einblendung."); }
+    SettingCard {
+        icon: "\u{E8A0}";
+        title: Tr.t("Position");
+        desc: Tr.t("Auf dem Bildschirm der fokussierten App.");
+        Centered {
+            Dropdown {
+                upwards: true; list-width: 160px; label: Tr.t("Position");
+                text: Tr.t(root.o.osd-pos == "top" ? "Oben" : root.o.osd-pos == "center" ? "Mitte" : "Unten");
+                choices: [
+                    { id: "top", text: Tr.t("Oben"), checked: root.o.osd-pos == "top" },
+                    { id: "center", text: Tr.t("Mitte"), checked: root.o.osd-pos == "center" },
+                    { id: "bottom", text: Tr.t("Unten"), checked: root.o.osd-pos == "bottom" },
+                ];
+                chosen(id, _) => { Api.set-text("osdPos", id); }
+            }
+        }
+    }
+    SettingCard {
+        icon: "\u{E7B3}";
+        title: Tr.t("Vorschau");
+        desc: Tr.t("Zeigt die Einblendung einmal zur Probe.");
+        Centered { Button { text: Tr.t("Testen"); clicked => { Api.test-osd(); } } }
+    }
+}
+
+component Step inherits Card {
+    in property <string> number;
+    in property <string> title;
+    in property <string> desc;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    VerticalLayout {
+        padding: 20px; spacing: 6px; alignment: start;
+        HorizontalLayout {
+            alignment: start; padding-bottom: 6px;
+            Rectangle {
+                width: 30px; height: 30px;
+                border-radius: 15px;
+                background: Theme.accent-soft;
+                Label { text: root.number; color: Theme.accent-text; font-weight: 600; }
+            }
+        }
+        Label { text: root.title; font-weight: 600; wrap: word-wrap; }
+        Dim { text: root.desc; wrap: word-wrap; }
+    }
+}
+
+component InfoPage inherits Page {
+    title: Tr.t("So funktioniert's");
+    lead: Tr.t("Wie der Lautstärkemixer von Windows – nur direkt am Rad deiner Tastatur.");
+    HorizontalLayout {
+        padding-top: 14px; spacing: 12px;
+        Step { number: "1"; title: Tr.t("App anklicken"); desc: Tr.t("Spiel, Browser, Musik – was im Vordergrund ist, ist das Ziel."); }
+        Step { number: "2"; title: Tr.t("Am Rad drehen"); desc: Tr.t("Nur diese App wird lauter oder leiser. Eine Einblendung zeigt den Wert."); }
+        Step { number: "3"; title: Tr.t("Windows bleibt gleich laut"); desc: Tr.t("Die Gesamtlautstärke wird festgehalten, nichts verstellt sich."); }
+    }
+    Section { text: Tr.t("Gut zu wissen"); }
+    Card {
+        VerticalLayout {
+            for n[i] in [
+                { icon: "\u{E81E}", title: "Browser & Co.", text: "– Programme mit mehreren Prozessen (Chrome, Edge, Firefox, Discord, Spotify) werden als eine App gesteuert." },
+                { icon: "\u{E737}", title: "Mixer-Fenster im Vordergrund", text: "– dann steuert das Rad die zuletzt benutzte App, nicht dieses Fenster." },
+                { icon: "\u{EA18}", title: "Programme mit Administratorrechten", text: "– Windows lässt das Rad dort nicht abfangen. Dann den Focus Mixer ebenfalls als Administrator starten." },
+                { icon: "\u{E765}", title: "Kein Lautstärkerad?", text: "– in den Einstellungen unter „Tastenkürzel“ eigene Tasten festlegen." },
+                { icon: "\u{E9E9}", title: "Tastatur-Software", text: "– manche Hersteller-Tools (z. B. iCUE, G HUB) verarbeiten das Rad selbst. Dort das Rad auf normale Lautstärketasten stellen." },
+            ]: VerticalLayout {
+                if i > 0: Rectangle { height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 16px;
+                    Icon { text: n.icon; width: 20px; vertical-alignment: top; }
+                    VerticalLayout {
+                        horizontal-stretch: 1; spacing: 2px;
+                        Label { text: Tr.t(n.title); font-weight: 600; wrap: word-wrap; }
+                        Dim { text: Tr.t(n.text); font-size: 13px; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+    Section { text: Tr.t("Programm"); }
+    SettingCard {
+        icon: "\u{E895}";
+        title: Tr.t("Version") + " " + Api.version;
+        desc: Api.update.text;
+        Centered {
+            Button {
+                primary: Api.update.status == "available";
+                enabled: Api.update.status != "checking" && Api.update.status != "downloading";
+                text: Tr.t(Api.update.status == "available" ? "Update installieren" : "Nach Updates suchen");
+                clicked => { Api.check-update(); }
+            }
+        }
+    }
+    SettingCard {
+        icon: "\u{E7E8}";
+        title: Tr.t("Focus Mixer beenden");
+        desc: Tr.t("Das Rad steuert danach wieder die Windows-Lautstärke.");
+        Centered { Button { text: Tr.t("Beenden"); clicked => { Api.dialog = "quit"; } } }
+    }
+}
+
+component Dialog inherits Rectangle {
+    in property <string> title;
+    callback ok();
+    callback cancel();
+    background: #00000080;
+    TouchArea { scroll-event(_) => { accept } } // nothing below reacts while a question is open
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.cancel(); return accept; }
+            if (e.text == "\n") { root.ok(); return accept; }
+            return reject;
+        }
+        Rectangle {
+            width: min(520px, parent.width - 48px);
+            height: min(box.preferred-height, parent.height - 48px);
+            border-radius: 18px;
+            background: Theme.dark ? #2a2c35 : white;
+            box := VerticalLayout {
+                padding: 26px; spacing: 14px;
+                Text { text: root.title; color: Theme.text; font-size: 20px; font-weight: 600; wrap: word-wrap; }
+                @children
+            }
+        }
+    }
+}
+
+component Question inherits Dialog {
+    in property <string> text;
+    in property <string> yes;
+    Label { text: root.text; wrap: word-wrap; color: Theme.dim; }
+    HorizontalLayout {
+        padding-top: 8px; spacing: 10px; alignment: end;
+        Button { text: Tr.t("Abbrechen"); clicked => { root.cancel(); } }
+        Button { text: root.yes; primary: true; clicked => { root.ok(); } }
+    }
+}
+
+component UpdateDialog inherits Dialog {
+    property <Update> u: Api.update;
+    property <bool> busy: u.status == "downloading" || u.status == "restarting";
+    title: Tr.t("Update verfügbar");
+    ok => { if (!busy && u.can-install) { Api.install-update(); } }
+    cancel => { if (!busy) { Api.dismiss-update(); } }
+    Label { text: root.u.headline; wrap: word-wrap; }
+    if root.u.notes != "": ScrollView {
+        height: min(220px, notes.preferred-height);
+        content-width: self.width;
+        content-height: notes.preferred-height;
+        notes := Text { width: 452px; text: root.u.notes; color: Theme.dim; font-size: 13px; wrap: word-wrap; }
+    }
+    if root.busy: Meter { level: root.u.progress / 100; }
+    if root.u.error != "": Label { text: root.u.error; color: Theme.critical; wrap: word-wrap; }
+    HorizontalLayout {
+        padding-top: 8px; spacing: 10px;
+        Button { horizontal-stretch: 1; text: root.u.button; primary: true; enabled: !root.busy && root.u.can-install; clicked => { root.ok(); } }
+        Button { text: Tr.t("Auf GitHub ansehen"); enabled: !root.busy; clicked => { Api.open-release(); } }
+        Button { text: Tr.t("Später"); enabled: !root.busy; clicked => { root.cancel(); } }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Focus Mixer";
+    background: Theme.page;
+    default-font-size: 14px;
+    min-width: 940px; min-height: 600px;
+    changed width => { Theme.slider = clamp(self.width - 840px, 100px, 220px); }
+    preferred-width: 1180px; preferred-height: 800px;
+    // the scroll bars are the only standard controls, they follow the chosen design
+    property <ColorScheme> scheme: Theme.dark ? ColorScheme.dark : ColorScheme.light;
+    changed scheme => { Palette.color-scheme = scheme; }
+    init => { Palette.color-scheme = scheme; }
+
+    HorizontalLayout {
+        padding: 12px; padding-top: 4px; spacing: 12px;
+        Sidebar { }
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 18px;
+            background: Theme.content;
+            clip: true;
+            if Api.page == "mixer": MixerPage { width: 100%; height: 100%; }
+            if Api.page == "log": LogPage { width: 100%; height: 100%; }
+            if Api.page == "settings": SettingsPage { width: 100%; height: 100%; }
+            if Api.page == "info": InfoPage { width: 100%; height: 100%; }
+        }
+    }
+    if Api.dialog == "clear": Question {
+        title: Tr.t("Verlauf leeren?");
+        text: Tr.t("Alle Einträge der Aktivität werden entfernt. Die Lautstärken bleiben, wie sie sind.");
+        yes: Tr.t("Leeren");
+        ok => { Api.dialog = ""; Api.clear-log(); }
+        cancel => { Api.dialog = ""; }
+    }
+    if Api.dialog == "quit": Question {
+        title: Tr.t("Focus Mixer beenden?");
+        text: Tr.t("Das Lautstärkerad steuert dann wieder die Windows-Lautstärke. Du kannst den Mixer jederzeit neu starten.");
+        yes: Tr.t("Beenden");
+        ok => { Api.quit(); }
+        cancel => { Api.dialog = ""; }
+    }
+    if Api.dialog == "update": UpdateDialog { }
+}

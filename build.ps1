@@ -1,21 +1,12 @@
-# Builds FocusMixer.exe (WinUI 3, one self-contained file) with the .NET SDK: https://dotnet.microsoft.com/download
+# Builds FocusMixer-Setup.exe with Rust: https://rustup.rs
+# The program is one exe; started under the name FocusMixer-Setup.exe it installs itself.
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
-$out = Join-Path $root 'FocusMixer.exe'
-
-if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    Write-Host '.NET SDK not found (dotnet). Install the .NET 10 SDK or newer.' -ForegroundColor Red
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    Write-Host 'Rust not found (cargo). Install it from https://rustup.rs' -ForegroundColor Red
     exit 1
 }
-
-$running = Get-Process FocusMixer -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $out }
-if ($running) {
-    Write-Host 'Focus Mixer is running - please quit it via the tray icon first.' -ForegroundColor Yellow
-    exit 1
-}
-
-$pub = Join-Path $root 'publish'
-dotnet publish (Join-Path $root 'FocusMixer.csproj') -c Release -o $pub -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
+Set-Location $PSScriptRoot
+cargo build --release --locked
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-Copy-Item (Join-Path $pub 'FocusMixer.exe') $out -Force
-Write-Host "Done: $out" -ForegroundColor Green
+Copy-Item 'target\release\FocusMixer.exe' 'FocusMixer-Setup.exe' -Force
+Write-Host "Done: $PSScriptRoot\FocusMixer-Setup.exe" -ForegroundColor Green
