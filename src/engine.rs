@@ -374,24 +374,33 @@ fn pct(v: f32) -> i32 {
     (v * 100.0).round() as i32
 }
 
-/// One step up or down, always landing on a multiple of the step.
-fn next_pct(cur: i32, step: i32, up: bool) -> i32 {
-    let n = if up { cur / step * step + step } else { (cur + step - 1) / step * step - step };
-    n.clamp(0, 100)
+/// One step up (or down, if negative), always landing on a multiple of the step.
+fn next_pct(cur: i32, step: i32) -> i32 {
+    let n = if step > 0 { cur / step + 1 } else { (cur - step - 1) / -step - 1 };
+    (n * step.abs()).clamp(0, 100)
 }
 
-/// All other apps move in proportion, so they keep their balance and reach 0 and their old volume together.
+/// The loudest app moves by one step (as the overlay shows it), the others in proportion. They reach 0 together and
+/// come back up in their old balance.
 fn step_faders(all: &mut [Fader], step: i32) {
-    if step > 0 && all.iter().all(|f| f.level >= 1.0) {
-        // every app is back at its own volume: raise them together until the loudest reaches 100 %
-        let top = all.iter().fold(0f32, |m, f| m.max(f.full));
-        let next = (top + step as f32 / 100.0).min(1.0);
-        for f in all {
-            f.full = if top > 0.0 { f.full * (next / top) } else { next };
-        }
-    } else {
-        for f in all {
-            f.level = (pct(f.level) + step).clamp(0, 100) as f32 / 100.0;
+    let cur = all.iter().fold(0f32, |m, f| m.max(f.vol()));
+    let next = next_pct(pct(cur), step) as f32 / 100.0;
+    if step < 0 {
+        let ratio = if cur > 0.0 { next / cur } else { 0.0 };
+        return all.iter_mut().for_each(|f| f.level *= ratio);
+    }
+    // what "one step" is measured by: the loudest app, or the one that was the loudest when all are at 0
+    let by = |f: &Fader| if cur > 0.0 { f.vol() } else { f.full };
+    let full = all.iter().max_by(|a, b| by(a).total_cmp(&by(b))).map_or(0.0, |f| f.full);
+    if full == 0.0 {
+        return all.iter_mut().for_each(|f| *f = Fader { full: next, level: 1.0 });
+    }
+    // not limited by the loudest being at 100 %: apps that are still turned down go on rising
+    let up = if next > cur { next - cur } else { step as f32 / 100.0 } / full;
+    for f in all {
+        f.level = (f.level + up).min((next / full).max(1.0)).min(next / f.full);
+        if f.level > 1.0 {
+            *f = Fader { full: f.vol(), level: 1.0 };
         }
     }
 }
@@ -752,7 +761,12 @@ impl Engine {
             let (v, m) = read(&matched);
             (cur, muted) = (pct(v), m);
         }
-        let new = next_pct(cur, step, vk == VK_VOLUME_UP);
+        // while turning, go on from our own value: some players write theirs back slightly changed (see keep_value)
+        let id = matched[0].id();
+        if let Some((_, v)) = self.keep.iter().flat_map(|k| &k.1).find(|(l, _)| l.iter().any(|s| s.id() == id)) {
+            cur = pct(*v);
+        }
+        let new = next_pct(cur, if vk == VK_VOLUME_UP { step } else { -step });
         self.set_vol(&matched, new as f32 / 100.0);
         if muted && cfg().unmute_on_change {
             self.set_mute(&matched, false);
@@ -1258,25 +1272,58 @@ mod tests {
 
     #[test]
     fn steps_land_on_multiples() {
-        assert_eq!([next_pct(43, 5, true), next_pct(43, 5, false), next_pct(45, 5, false)], [45, 40, 40]);
-        assert_eq!([next_pct(100, 5, true), next_pct(98, 10, true), next_pct(0, 5, false), next_pct(3, 5, false)], [100, 100, 0, 0]);
+        assert_eq!([next_pct(43, 5), next_pct(45, 5), next_pct(43, -5), next_pct(45, -5)], [45, 50, 40, 40]);
+        assert_eq!([next_pct(43, 2), next_pct(43, -2), next_pct(44, 2), next_pct(43, 1)], [44, 42, 46, 44]);
+        assert_eq!([next_pct(100, 5), next_pct(98, 10), next_pct(0, -5), next_pct(3, -5)], [100, 100, 0, 0]);
     }
 
     #[test]
     fn other_apps_keep_their_balance() {
-        let mut f = [Fader { full: 0.8, level: 1.0 }, Fader { full: 0.4, level: 1.0 }];
-        for _ in 0..10 {
-            step_faders(&mut f, -10);
+        let at = |full| Fader { full, level: 1.0 };
+        let steps = |f: &mut [Fader], n, step| (0..n).for_each(|_| step_faders(f, step));
+        let show = |f: &[Fader]| f.iter().map(|f| pct(f.vol())).collect::<Vec<_>>();
+
+        let mut f = [at(0.8), at(0.4)];
+        steps(&mut f, 9, -10);
+        assert_eq!(show(&f), [0, 0]);
+        steps(&mut f, 8, 10);
+        assert_eq!(show(&f), [80, 40], "back in the old balance");
+        steps(&mut f, 3, 10);
+        assert_eq!(show(&f), [100, 50], "louder together until one reaches 100 %");
+
+        let mut f = [at(0.43), at(0.215)];
+        steps(&mut f, 1, -5);
+        assert_eq!(show(&f), [40, 20], "first to the next multiple");
+        steps(&mut f, 2, 5);
+        assert_eq!(show(&f), [50, 25]);
+
+        let mut f = [at(0.0), at(0.0)];
+        steps(&mut f, 1, 5);
+        assert_eq!(show(&f), [5, 5]);
+
+        // all silent, then a new app starts at 100 %: the others still come back
+        let mut f = [at(0.6), at(0.3)];
+        steps(&mut f, 12, -5);
+        let mut f = [f[0], f[1], at(1.0)];
+        steps(&mut f, 25, 5);
+        assert_eq!(show(&f), [60, 30, 100]);
+    }
+
+    #[test]
+    fn every_step_moves_the_loudest_app_to_the_next_multiple() {
+        for step in [1, 2, 5, 10] {
+            for start in 0..=100 {
+                let v = start as f32 / 100.0 + 0.003;
+                // the second app has joined while the others were turned down
+                let mut f = [Fader { full: 1.0, level: v }, Fader { full: v * 0.97, level: 1.0 }, Fader { full: 0.07, level: 1.0 }];
+                let loudest = |f: &[Fader]| f.iter().map(|f| pct(f.vol())).max().unwrap();
+                for up in [true, false, false, false, true, true, true, true, true, false] {
+                    let (from, step) = (loudest(&f), if up { step } else { -step });
+                    step_faders(&mut f, step);
+                    assert_eq!(loudest(&f), next_pct(from, step), "from {from}, step {step}, start {start}");
+                }
+            }
         }
-        assert_eq!([pct(f[0].vol()), pct(f[1].vol())], [0, 0]);
-        for _ in 0..10 {
-            step_faders(&mut f, 10);
-        }
-        assert_eq!([pct(f[0].vol()), pct(f[1].vol())], [80, 40], "back at the old volumes");
-        for _ in 0..5 {
-            step_faders(&mut f, 10);
-        }
-        assert_eq!([pct(f[0].vol()), pct(f[1].vol())], [100, 50], "louder together until one reaches 100 %");
     }
 
     #[test]
