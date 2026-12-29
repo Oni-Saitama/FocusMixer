@@ -6,7 +6,7 @@ use crate::settings::{self, cfg};
 use crate::theme::Theme;
 use crate::{engine, hotkeys, osd, runlog, updater, util};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::time::{Duration, Instant};
@@ -212,8 +212,22 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     }
 }
 
+/// Windows repeats a key that is held down. After a lost release (e.g. on the lock screen) the time decides.
+fn is_repeat(vk: i32, down: bool) -> bool {
+    thread_local!(static HELD: RefCell<HashMap<i32, Instant>> = RefCell::default());
+    HELD.with_borrow_mut(|h| {
+        if !down {
+            h.remove(&vk);
+            return false;
+        }
+        // the longest delay Windows offers before repeating is one second
+        h.insert(vk, Instant::now()).is_some_and(|last| last.elapsed() < Duration::from_millis(1200))
+    })
+}
+
 /// true = swallow the key
 fn on_key(vk: i32, down: bool) -> bool {
+    let repeat = is_repeat(vk, down);
     // also swallow the release of a key we swallowed
     if !down && SWALLOW_UP.with_borrow_mut(|s| s.remove(&vk)) {
         return true;
@@ -234,7 +248,8 @@ fn on_key(vk: i32, down: bool) -> bool {
     let fg = || unsafe { GetForegroundWindow() }.0 as isize;
     // a volume wheel and louder/quieter keys send the same keys; swallowed, so the Windows volume stays untouched
     if (c.intercept && (vk == up || vk == quieter)) || (c.mute_key && vk == mute) {
-        if down {
+        // holding the mute key must not switch on and off again and again
+        if down && !(repeat && vk == mute) {
             let others = c.ctrl_others && hotkeys::current_mods() == hotkeys::CTRL;
             send(vk, fg(), false, others);
         }
@@ -244,6 +259,7 @@ fn on_key(vk: i32, down: bool) -> bool {
         let mods = hotkeys::current_mods();
         if let Some((action, others)) = hotkeys::find(c.hotkeys(), vk, mods, c.ctrl_others) {
             match action {
+                2.. if repeat => {} // mute and output device: once per press
                 3 => {
                     *runlog::LAST_KEY.lock().unwrap() = util::now();
                     let hwnd = fg();
@@ -444,4 +460,15 @@ unsafe fn draw_item(d: &DRAWITEMSTRUCT) {
         }
         c.text(&it.text, font(), 14.0 * s, it.bold, Rect(x + 36.0 * s, y, w - 40.0 * s, h), Align::Left, Some(theme.text()));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn held_key_counts_once() {
+        assert_eq!([is_repeat(1, true), is_repeat(1, true), is_repeat(2, true)], [false, true, false]);
+        assert_eq!([is_repeat(1, false), is_repeat(1, true)], [false, false], "a new press after the release");
+    }
 }

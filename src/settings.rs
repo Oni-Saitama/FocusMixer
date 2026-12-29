@@ -18,7 +18,9 @@ pub struct Settings {
     /// The wheel changes all other apps while the one in the foreground plays nothing.
     pub silent_others: bool,
     pub keep_master: bool,
-    pub master_level: i32,
+    /// None until the first start has taken over the current Windows volume, so it never jumps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub master_level: Option<i32>,
     /// Devices the output shortcut cycles through; empty = all.
     pub cycle_devices: Vec<String>,
     /// Apps whose volume is locked (app key -> percent).
@@ -52,7 +54,7 @@ impl Default for Settings {
             ctrl_others: false,
             silent_others: true,
             keep_master: true,
-            master_level: 100,
+            master_level: None,
             cycle_devices: vec![],
             locked_apps: BTreeMap::new(),
             app_volumes: BTreeMap::new(),
@@ -90,7 +92,7 @@ impl Settings {
         if !["system", "dark", "light"].contains(&s.design.as_str()) {
             s.design = "system".into();
         }
-        s.master_level = s.master_level.clamp(0, 100);
+        s.master_level = s.master_level.map(|l| l.clamp(0, 100));
         Ok(s)
     }
 
@@ -133,7 +135,9 @@ pub static SAVING: Mutex<()> = Mutex::new(());
 pub fn save() {
     let _g = SAVING.lock();
     let json = serde_json::to_string(&*cfg()).unwrap();
-    if let Err(e) = std::fs::write(util::DATA_DIR.join("settings.json"), json) {
+    // written next to it and then swapped in: being killed in the middle must not cost the settings
+    let (file, new) = (util::DATA_DIR.join("settings.json"), util::DATA_DIR.join("settings.new"));
+    if let Err(e) = std::fs::write(&new, json).and_then(|_| std::fs::rename(&new, &file)) {
         util::log(&format!("Saving settings: {e}"));
     }
 }
@@ -189,9 +193,10 @@ mod tests {
             "\u{feff}{\"Step\":99,\"Intercept\":false,\"MasterLevel\":130,\"LockedApps\":{\"c:\\\\a.exe\":40},\"OsdPos\":\"oben\",\"Language\":\"xx\",\"HkDevice\":\"1:123\",\"Design\":\"midnight\",\"New\":1}",
         )
         .unwrap();
-        assert_eq!((s.step, s.intercept, s.master_level), (5, false, 100));
+        assert_eq!((s.step, s.intercept, s.master_level), (5, false, Some(100)));
         assert_eq!((s.osd_pos.as_str(), s.language.as_str(), s.design.as_str()), ("bottom", "auto", "dark"));
         assert_eq!((s.hk_device.as_str(), s.locked_apps["c:\\a.exe"]), ("1:123", 40));
+        assert_eq!(Settings::parse("{}").unwrap().master_level, None, "the first start takes over the current volume");
         assert!(s.check_updates && s.unmute_on_change, "missing fields keep their default");
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains("\"UnmuteOnChange\"") && json.contains("\"HkUp\"") && json.contains("\"KeeperDevice\""));
