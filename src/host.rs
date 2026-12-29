@@ -3,6 +3,7 @@
 use crate::draw::{Align, Canvas, Rect, font, icon_font};
 use crate::lang::t;
 use crate::settings::{self, cfg};
+use crate::media::App;
 use crate::theme::Theme;
 use crate::{engine, hotkeys, osd, runlog, updater, util};
 use std::cell::RefCell;
@@ -25,6 +26,8 @@ use windows::core::{PCWSTR, PWSTR, w};
 pub struct Osd {
     pub icon: usize,
     pub name: String,
+    /// Program file of the app; empty = not a single app.
+    pub exe: String,
     pub pct: Option<i32>,
     pub muted: bool,
     pub note: Option<String>,
@@ -39,6 +42,7 @@ pub struct Osd {
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_OSD: u32 = WM_APP + 2; // lparam: Box<Osd>
 const WM_UPDATE: u32 = WM_APP + 3; // lparam: Box<String>, the new version
+const WM_TITLE: u32 = WM_APP + 4; // lparam: Box<(App, Option<String>)>
 const NIN_KEYSELECT: u32 = NIN_SELECT | NINF_KEY;
 const TIMER_HOOK: usize = 1;
 const TIMER_UPDATE: usize = 2;
@@ -76,6 +80,11 @@ pub fn show_osd(v: Osd) {
     if v.force || cfg().osd {
         post(WM_OSD, v);
     }
+}
+
+/// What the app is playing right now (None = nothing with a title), for the overlay.
+pub fn media_title(app: App, title: Option<String>) {
+    post(WM_TITLE, (app, title));
 }
 
 pub fn update_found(version: String) {
@@ -131,7 +140,11 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                 TIMER_ALIVE => engine::post(|_| runlog::alive()),
                 _ => {}
             },
-            WM_OSD => osd::show(&Box::from_raw(l.0 as *mut Osd)),
+            WM_OSD => osd::show(*Box::from_raw(l.0 as *mut Osd)),
+            WM_TITLE => {
+                let (app, title) = *Box::from_raw(l.0 as *mut (App, Option<String>));
+                osd::set_title(app, title);
+            }
             WM_UPDATE => update_balloon(*Box::from_raw(l.0 as *mut String)),
             WM_TRAY => match l.0 as u32 & 0xFFFF {
                 NIN_SELECT | NIN_KEYSELECT | NIN_BALLOONUSERCLICK => open_window(), // the window then shows the update

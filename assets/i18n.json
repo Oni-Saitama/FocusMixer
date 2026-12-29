@@ -186,7 +186,11 @@
   "Spielt gerade keinen Ton ab – das Rad regelt alle anderen Apps.",
   "Jede App in der Einblendung auflisten",
   "Werden alle anderen Apps geregelt, steht jede mit ihrer Lautstärke in der Einblendung.",
-  "Gesamtlautstärke"
+  "Gesamtlautstärke",
+  "Aussehen",
+  "Kompakt",
+  "Groß",
+  "Kompakt ist so klein wie bei Windows. Darunter steht, was gerade läuft, oder der Name der App."
  ],
  "langs": {
   "de": {
@@ -382,7 +386,11 @@
     "183": "Not playing any sound – the wheel controls all other apps.",
     "184": "List every app in the overlay",
     "185": "When all other apps are changed, the overlay shows each one with its volume.",
-    "186": "Overall volume"
+    "186": "Overall volume",
+    "187": "Style",
+    "188": "Compact",
+    "189": "Large",
+    "190": "Compact is as small as the one in Windows. Below it you see what is playing, or the name of the app."
    }
   },
   "fr": {
@@ -574,7 +582,11 @@
     "183": "Ne joue aucun son – la molette règle toutes les autres applications.",
     "184": "Afficher chaque application dans l’indicateur",
     "185": "Quand toutes les autres applications sont réglées, l’indicateur affiche chacune avec son volume.",
-    "186": "Volume général"
+    "186": "Volume général",
+    "187": "Style",
+    "188": "Compact",
+    "189": "Grand",
+    "190": "Compact est aussi petit que celui de Windows. En dessous s’affiche ce qui est en cours de lecture, ou le nom de l’application."
    }
   },
   "es": {
@@ -766,7 +778,11 @@
     "183": "No reproduce sonido – la rueda controla todas las demás apps.",
     "184": "Mostrar cada app en el indicador",
     "185": "Al cambiar todas las demás apps, el indicador muestra cada una con su volumen.",
-    "186": "Volumen general"
+    "186": "Volumen general",
+    "187": "Estilo",
+    "188": "Compacto",
+    "189": "Grande",
+    "190": "Compacto es tan pequeño como el de Windows. Debajo aparece lo que se está reproduciendo o el nombre de la app."
    }
   },
   "it": {
@@ -958,7 +974,11 @@
     "183": "Non riproduce audio – la rotella regola tutte le altre app.",
     "184": "Elenca ogni app nell’indicatore",
     "185": "Quando si regolano tutte le altre app, l’indicatore mostra ognuna con il suo volume.",
-    "186": "Volume generale"
+    "186": "Volume generale",
+    "187": "Stile",
+    "188": "Compatto",
+    "189": "Grande",
+    "190": "Compatto è piccolo come quello di Windows. Sotto compare ciò che è in riproduzione o il nome dell’app."
    }
   },
   "pt": {
@@ -1150,7 +1170,11 @@
     "183": "Não está tocando som – a roda controla todos os outros apps.",
     "184": "Listar cada app no indicador",
     "185": "Quando todos os outros apps são ajustados, o indicador mostra cada um com seu volume.",
-    "186": "Volume geral"
+    "186": "Volume geral",
+    "187": "Estilo",
+    "188": "Compacto",
+    "189": "Grande",
+    "190": "Compacto é tão pequeno quanto o do Windows. Abaixo aparece o que está tocando ou o nome do app."
    }
   },
   "nl": {
@@ -1342,7 +1366,11 @@
     "183": "Speelt geen geluid af – het wiel regelt alle andere apps.",
     "184": "Elke app in de melding tonen",
     "185": "Als alle andere apps worden geregeld, toont de melding elke app met het volume.",
-    "186": "Totaalvolume"
+    "186": "Totaalvolume",
+    "187": "Stijl",
+    "188": "Compact",
+    "189": "Groot",
+    "190": "Compact is net zo klein als die van Windows. Eronder staat wat er wordt afgespeeld, of de naam van de app."
    }
   },
   "pl": {
@@ -1534,7 +1562,11 @@
     "183": "Nie odtwarza dźwięku – pokrętło steruje wszystkimi innymi aplikacjami.",
     "184": "Pokazuj każdą aplikację na wskaźniku",
     "185": "Gdy zmieniane są wszystkie inne aplikacje, wskaźnik pokazuje każdą z jej głośnością.",
-    "186": "Głośność ogólna"
+    "186": "Głośność ogólna",
+    "187": "Styl",
+    "188": "Kompaktowy",
+    "189": "Duży",
+    "190": "Kompaktowy jest tak mały jak w systemie Windows. Pod spodem widać, co jest odtwarzane, lub nazwę aplikacji."
    }
   },
   "tr": {
@@ -1726,7 +1758,11 @@
     "183": "Şu anda ses çalmıyor – tekerlek diğer tüm uygulamaları kontrol eder.",
     "184": "Göstergede her uygulamayı listele",
     "185": "Diğer tüm uygulamalar ayarlanırken gösterge her birini ses düzeyiyle gösterir.",
-    "186": "Genel ses düzeyi"
+    "186": "Genel ses düzeyi",
+    "187": "Stil",
+    "188": "Kompakt",
+    "189": "Büyük",
+    "190": "Kompakt, Windows’taki kadar küçüktür. Altında o anda çalan içerik veya uygulamanın adı yazar."
    }
   },
   "ru": {
@@ -1918,7 +1954,11 @@
     "183": "Сейчас не воспроизводит звук – колесо управляет всеми остальными приложениями.",
     "184": "Показывать каждое приложение на индикаторе",
     "185": "Когда меняется громкость всех остальных приложений, индикатор показывает каждое с его громкостью.",
-    "186": "Общая громкость"
+    "186": "Общая громкость",
+    "187": "Стиль",
+    "188": "Компактный",
+    "189": "Большой",
+    "190": "Компактный — такой же маленький, как в Windows. Под ним видно, что сейчас воспроизводится, или название приложения."
    }
   },
   "ja": {
@@ -2110,7 +2150,11 @@
     "183": "音は再生されていません – ホイールで他のすべてのアプリを操作します。",
     "184": "オーバーレイに各アプリを一覧表示",
     "185": "他のすべてのアプリを操作すると、各アプリの音量がオーバーレイに表示されます。",
-    "186": "全体の音量"
+    "186": "全体の音量",
+    "187": "スタイル",
+    "188": "コンパクト",
+    "189": "大",
+    "190": "コンパクトは Windows の表示と同じ小ささです。下に再生中のタイトルまたはアプリ名が表示されます。"
    }
   },
   "zh": {
@@ -2302,7 +2346,11 @@
     "183": "当前没有播放声音 – 滚轮控制所有其他应用。",
     "184": "在提示中列出每个应用",
     "185": "调节所有其他应用时，提示会显示每个应用及其音量。",
-    "186": "总音量"
+    "186": "总音量",
+    "187": "样式",
+    "188": "紧凑",
+    "189": "大",
+    "190": "紧凑样式与 Windows 自带的一样小。下方显示正在播放的内容或应用名称。"
    }
   }
  }

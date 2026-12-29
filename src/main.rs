@@ -7,6 +7,7 @@ mod engine;
 mod hotkeys;
 mod host;
 mod lang;
+mod media;
 mod osd;
 mod runlog;
 mod settings;

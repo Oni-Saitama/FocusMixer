@@ -57,6 +57,10 @@ A short overlay shows the app and its new volume when the volume changes – on 
 
 <p align="center"><img src="docs/overlay.png" alt="On-screen overlay" width="480"></p>
 
+Prefer it smaller? The compact style looks like the one of Windows, with the song, video or app name below.
+
+<p align="center"><img src="docs/overlay-compact.png" alt="Compact overlay" width="200"></p>
+
 When the foreground app is silent, the wheel and the mute key change all other apps instead, and the overlay lists each of them.
 
 <p align="center"><img src="docs/overlay-list.png" alt="Overlay with the overall volume and every app" width="480"></p>
@@ -112,7 +116,8 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Design | System | System (like Windows), Dark or Light |
 | Language | automatic | Automatic or one of 12 languages |
 | Overlay / position | on / bottom | Top, center or bottom |
-| List every app in the overlay | on | When all other apps are changed, the overlay shows each one with its volume below the overall volume |
+| Overlay style | Large | Compact is as small as the one of Windows and shows the title of the song or video that is playing, otherwise the name of the app |
+| List every app in the overlay | on | Large style only: when all other apps are changed, the overlay shows each one with its volume below the overall volume |
 
 Settings are stored in `%APPDATA%\FocusMixer\settings.json`. The file `run.log` next to it lists every start and end with its reason.
 
@@ -142,7 +147,7 @@ This creates `FocusMixer-Setup.exe` in the project folder. `cargo test` runs the
 |---|---|---|
 | Keyboard hook | `src/host.rs`, `src/hotkeys.rs` | Low-level keyboard hook catches the volume keys and custom shortcuts and swallows them |
 | Audio engine | `src/engine.rs` | Windows Core Audio sessions per app, master volume lock, output device switching, focus detection |
-| Tray and overlay | `src/host.rs`, `src/osd.rs` | Tray menu and a per-pixel-alpha layered window that is click-through and never activates |
+| Tray and overlay | `src/host.rs`, `src/osd.rs`, `src/media.rs` | Tray menu and a per-pixel-alpha layered window that is click-through and never activates |
 | Updates | `src/updater.rs` | Reads the latest GitHub release, downloads the setup and runs it |
 | Setup | `src/setup.rs` | The setup is the program itself: it copies itself and adds the Start menu and uninstall entries |
 | Window | `ui/`, `src/window.rs` | [Slint](https://slint.dev) with its software renderer; only loaded while the window is open |

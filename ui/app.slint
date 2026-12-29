@@ -14,7 +14,7 @@ export struct LogRow { time: string, name: string, icon: image, has-icon: bool, 
 export struct HotkeyRow { action: string, parts: [string], capturing: bool, error: bool, warn: bool }
 export struct Options {
     step: int, intercept: bool, mute-key: bool, unmute: bool, ctrl-others: bool, silent-others: bool, keep-master: bool,
-    osd: bool, osd-list: bool, osd-pos: string, open-on-start: bool, autostart: bool, language: string, check-updates: bool, design: string,
+    osd: bool, osd-list: bool, osd-pos: string, osd-style: string, open-on-start: bool, autostart: bool, language: string, check-updates: bool, design: string,
 }
 export struct Update { status: string, text: string, headline: string, notes: string, error: string, progress: int, button: string, can-install: bool }
 
@@ -517,7 +517,23 @@ component SettingsPage inherits Page {
 
     Section { text: Tr.t("Einblendung"); }
     ToggleCard { key: "osd"; on: root.o.osd; icon: "\u{E7F4}"; title: Tr.t("Einblendung beim Ändern der Lautstärke"); desc: Tr.t("Zeigt kurz App-Name und neue Lautstärke an."); }
-    ToggleCard { key: "osdList"; on: root.o.osd-list; icon: "\u{E8FD}"; title: Tr.t("Jede App in der Einblendung auflisten"); desc: Tr.t("Werden alle anderen Apps geregelt, steht jede mit ihrer Lautstärke in der Einblendung."); }
+    SettingCard {
+        icon: "\u{E771}";
+        title: Tr.t("Aussehen");
+        desc: Tr.t("Kompakt ist so klein wie bei Windows. Darunter steht, was gerade läuft, oder der Name der App.");
+        Centered {
+            Dropdown {
+                width: 200px; upwards: true; label: Tr.t("Aussehen");
+                text: Tr.t(root.o.osd-style == "compact" ? "Kompakt" : "Groß");
+                choices: [
+                    { id: "large", text: Tr.t("Groß"), checked: root.o.osd-style == "large" },
+                    { id: "compact", text: Tr.t("Kompakt"), checked: root.o.osd-style == "compact" },
+                ];
+                chosen(id, _) => { Api.set-text("osdStyle", id); Api.test-osd(); }
+            }
+        }
+    }
+    if root.o.osd-style != "compact": ToggleCard { key: "osdList"; on: root.o.osd-list; icon: "\u{E8FD}"; title: Tr.t("Jede App in der Einblendung auflisten"); desc: Tr.t("Werden alle anderen Apps geregelt, steht jede mit ihrer Lautstärke in der Einblendung."); }
     SettingCard {
         icon: "\u{E8A0}";
         title: Tr.t("Position");

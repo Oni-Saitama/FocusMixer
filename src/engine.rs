@@ -226,11 +226,23 @@ fn store_app(pid: u32) -> Option<(String, usize)> {
     }
 }
 
-pub fn start_menu_app(id: &str) -> Option<(String, usize)> {
+/// An app in the start menu by its id, and its name there.
+fn start_menu_item(id: &str) -> Option<(IShellItem, String)> {
     unsafe {
         let path = HSTRING::from(format!(r"shell:AppsFolder\{id}"));
         let item: IShellItem = SHCreateItemFromParsingName(&path, None).ok()?;
         let name = util::take(item.GetDisplayName(SIGDN_NORMALDISPLAY))?;
+        Some((item, name))
+    }
+}
+
+pub fn start_menu_name(id: &str) -> Option<String> {
+    start_menu_item(id).map(|i| i.1)
+}
+
+pub fn start_menu_app(id: &str) -> Option<(String, usize)> {
+    unsafe {
+        let (item, name) = start_menu_item(id)?;
         let bmp = item.cast::<IShellItemImageFactory>().and_then(|f| f.GetImage(SIZE { cx: 64, cy: 64 }, SIIGBF_ICONONLY));
         let icon = bmp.ok().and_then(|bmp| {
             let px = bitmap_pixels(bmp);
@@ -724,8 +736,11 @@ impl Engine {
         if let Some(t) = resolve_window(HWND(hwnd as _)) {
             self.last_focus = Some(t);
         }
-        let osd = |icon, name: String, pct, muted, note: Option<String>| host::show_osd(Osd { icon, name, pct, muted, note, hwnd, ..Default::default() });
         let target = self.last_focus.clone();
+        let exe = target.as_ref().map_or(String::new(), |t| t.exe.clone());
+        let osd = |icon, name: String, pct, muted, note: Option<String>| {
+            host::show_osd(Osd { icon, name, exe: exe.clone(), pct, muted, note, hwnd, ..Default::default() })
+        };
         let procs = util::processes();
         let all = self.sessions(&procs);
         let mut matched = target.as_ref().map_or(vec![], |t| matching(t, &all, &procs));
@@ -886,7 +901,8 @@ impl Engine {
             Some(f) => self.info(&f.path, &f.exe, f.pid),
             None => (t("Beispiel-App"), 0),
         };
-        host::show_osd(Osd { icon, name, pct: Some(65), muted: false, note: None, hwnd, force: true, ..Default::default() });
+        let exe = self.last_focus.as_ref().map_or(String::new(), |f| f.exe.clone());
+        host::show_osd(Osd { icon, name, exe, pct: Some(65), muted: false, note: None, hwnd, force: true, ..Default::default() });
     }
 
     // ---------------------------------------------------------------- user interface
