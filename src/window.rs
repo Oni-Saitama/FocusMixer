@@ -201,6 +201,7 @@ fn create() -> Result<Ui, slint::PlatformError> {
         settings::change(|c| match key.as_str() {
             "step" => c.step = v.parse().unwrap_or(5),
             "osdPos" => c.osd_pos = v.into(),
+            "osdStyle" => c.osd_style = v.into(),
             "design" => c.design = v.into(),
             "language" => c.language = v.into(),
             _ => {}
@@ -600,6 +601,7 @@ impl Ui {
             osd: c.osd,
             osd_list: c.osd_list,
             osd_pos: c.osd_pos.as_str().into(),
+            osd_style: c.osd_style.as_str().into(),
             open_on_start: c.open_on_start,
             autostart: settings::autostart(),
             language,

@@ -49,6 +49,11 @@ impl Canvas {
         Canvas { g, bitmap }
     }
 
+    /// Letters at their exact position: at small sizes the pixel grid makes the gaps in shortened text too wide.
+    pub fn use_exact_spacing(&self) {
+        unsafe { GdipSetTextRenderingHint(self.g, TextRenderingHintAntiAlias) };
+    }
+
     pub fn on_dc(dc: HDC) -> Canvas {
         startup();
         let mut g = null_mut();

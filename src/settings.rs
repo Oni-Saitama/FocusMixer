@@ -31,6 +31,8 @@ pub struct Settings {
     /// The overlay lists every app below the overall volume.
     pub osd_list: bool,
     pub osd_pos: String,
+    /// large = with icon and app list, compact = small like the one of Windows
+    pub osd_style: String,
     pub open_on_start: bool,
     pub language: String,
     pub hk_up: String,
@@ -61,6 +63,7 @@ impl Default for Settings {
             osd: true,
             osd_list: true,
             osd_pos: "bottom".into(),
+            osd_style: "large".into(),
             open_on_start: true,
             language: "auto".into(),
             hk_up: String::new(),
@@ -82,6 +85,9 @@ impl Settings {
         }
         if !["top", "center", "bottom"].contains(&s.osd_pos.as_str()) {
             s.osd_pos = "bottom".into();
+        }
+        if !["large", "compact"].contains(&s.osd_style.as_str()) {
+            s.osd_style = "large".into();
         }
         if !lang::is_valid(&s.language) {
             s.language = "auto".into();
@@ -198,6 +204,8 @@ mod tests {
         assert_eq!((s.hk_device.as_str(), s.locked_apps["c:\\a.exe"]), ("1:123", 40));
         assert_eq!(Settings::parse("{}").unwrap().master_level, None, "the first start takes over the current volume");
         assert!(s.check_updates && s.unmute_on_change, "missing fields keep their default");
+        let style = |v: &str| Settings::parse(&format!("{{\"OsdStyle\":\"{v}\"}}")).unwrap().osd_style;
+        assert_eq!([s.osd_style.clone(), style("compact"), style("x")], ["large", "compact", "large"]);
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains("\"UnmuteOnChange\"") && json.contains("\"HkUp\"") && json.contains("\"KeeperDevice\""));
     }

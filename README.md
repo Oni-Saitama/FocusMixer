@@ -57,6 +57,10 @@ A short overlay shows the app and its new volume when the volume changes – on 
 
 <p align="center"><img src="docs/overlay.png" alt="On-screen overlay" width="480"></p>
 
+Prefer it smaller? The compact style looks like the one of Windows, with the name of the app or game below.
+
+<p align="center"><img src="docs/overlay-compact.png" alt="Compact overlay" width="200"></p>
+
 When the foreground app is silent, the wheel and the mute key change all other apps instead, and the overlay lists each of them.
 
 <p align="center"><img src="docs/overlay-list.png" alt="Overlay with the overall volume and every app" width="480"></p>
@@ -112,7 +116,8 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Design | System | System (like Windows), Dark or Light |
 | Language | automatic | Automatic or one of 12 languages |
 | Overlay / position | on / bottom | Top, center or bottom |
-| List every app in the overlay | on | When all other apps are changed, the overlay shows each one with its volume below the overall volume |
+| Overlay style | Large | Compact is as small as the one of Windows, with the name of the app below the bar |
+| List every app in the overlay | on | Large style only: when all other apps are changed, the overlay shows each one with its volume below the overall volume |
 
 Settings are stored in `%APPDATA%\FocusMixer\settings.json`. The file `run.log` next to it lists every start and end with its reason.
 
