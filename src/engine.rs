@@ -631,7 +631,11 @@ impl Engine {
     fn tick(&mut self) {
         let c = cfg().clone();
         if c.keep_master {
-            self.hold_master(c.master_level as f32 / 100.0);
+            match c.master_level {
+                Some(level) => self.hold_master(level as f32 / 100.0),
+                None if self.default_volume().is_some() => self.set_keep_master(true), // first start
+                None => {}
+            }
         }
         if Instant::now() >= self.next_app_check {
             self.check_apps();
@@ -734,7 +738,13 @@ impl Engine {
         if others || (matched.is_empty() && cfg().silent_others) {
             // Sound Keeper is inaudible, and turned down it no longer keeps the speakers awake
             let keeper = |s: &Session| !cfg().keeper_device.is_empty() && s.exe.eq_ignore_ascii_case("SoundKeeper.exe");
-            let rest: Sessions = all.into_iter().filter(|s| !matched.iter().any(|m| Rc::ptr_eq(m, s)) && !s.locked() && !keeper(s)).collect();
+            let mut rest: Sessions = all.into_iter().filter(|s| !matched.iter().any(|m| Rc::ptr_eq(m, s)) && !keeper(s)).collect();
+            let silent = rest.is_empty();
+            rest.retain(|s| !s.locked());
+            if rest.is_empty() {
+                let note = if silent { "Spielt gerade keinen Ton ab" } else { "Lautstärke ist festgesetzt" };
+                return osd(0, t("Gesamtlautstärke"), None, false, Some(t(note)));
+            }
             if vk == VK_VOLUME_MUTE {
                 return self.mute_others(rest, hwnd);
             }
@@ -789,9 +799,6 @@ impl Engine {
                 None => groups.push((id, vec![s])),
             }
         }
-        if groups.is_empty() {
-            return self.others_osd(&shown, None, false, hwnd);
-        }
         // while turning, don't trust what is read: some players write their volume back slightly changed (see keep_value)
         let turning = self.faders_moved.is_some_and(|m| m.elapsed() < Duration::from_secs(1));
         let mut all: Vec<Fader> = groups
@@ -813,22 +820,28 @@ impl Engine {
         }
         self.faders_moved = Some(Instant::now());
         if cfg().unmute_on_change {
-            let ids = std::mem::take(&mut self.muted_others);
-            let l: Sessions = shown.iter().filter(|s| ids.contains(&s.id())).cloned().collect();
+            let l = self.take_muted_others(&shown);
             self.set_mute(&l, false);
         }
         if to != from {
             self.add_log("@others".into(), &name, 0, kind, from, to, false);
         }
         self.keep_value(keep);
-        self.others_osd(&shown, Some(to), false, hwnd);
+        self.others_osd(&shown, to, false, hwnd);
+    }
+
+    /// The sessions among these that `mute_others` has muted. The ones that are missing right now (closed app, other
+    /// output device) stay remembered, so they get their sound back later.
+    fn take_muted_others(&mut self, sessions: &[Rc<Session>]) -> Sessions {
+        let own: Sessions = sessions.iter().filter(|s| self.muted_others.contains(&s.id())).cloned().collect();
+        for s in &own {
+            self.muted_others.remove(&s.id());
+        }
+        own
     }
 
     /// Mutes all; the next time only what this has muted gets its sound back, not what was muted before.
     fn mute_others(&mut self, sessions: Sessions, hwnd: isize) {
-        if sessions.is_empty() {
-            return self.others_osd(&sessions, None, false, hwnd);
-        }
         let is_muted = |s: &Rc<Session>| unsafe { s.vol.GetMute() }.is_ok_and(|m| m.as_bool());
         let loud: Sessions = sessions.iter().filter(|s| !is_muted(s)).cloned().collect();
         let mute = !loud.is_empty();
@@ -836,17 +849,15 @@ impl Engine {
             self.muted_others.extend(loud.iter().map(|s| s.id()));
             self.set_mute(&loud, true);
         } else {
-            let ids = std::mem::take(&mut self.muted_others);
-            let own: Sessions = sessions.iter().filter(|s| ids.contains(&s.id())).cloned().collect();
+            let own = self.take_muted_others(&sessions);
             self.set_mute(if own.is_empty() { &sessions } else { &own }, false);
         }
         let p = pct(sessions.iter().map(|s| read(&[s.clone()]).0).fold(0.0, f32::max));
         self.add_log("@others".into(), &t("Alle anderen Apps"), 0, "mute", p, p, mute);
-        self.others_osd(&sessions, Some(p), mute, hwnd);
+        self.others_osd(&sessions, p, mute, hwnd);
     }
 
-    /// pct = None: there is no other app with sound.
-    fn others_osd(&mut self, sessions: &[Rc<Session>], p: Option<i32>, muted: bool, hwnd: isize) {
+    fn others_osd(&mut self, sessions: &[Rc<Session>], p: i32, muted: bool, hwnd: isize) {
         let list = if cfg().osd_list { self.group(sessions) } else { vec![] }
             .into_iter()
             .map(|g| {
@@ -854,8 +865,7 @@ impl Engine {
                 (g.icon, g.name, pct(v), muted)
             })
             .collect();
-        let note = p.is_none().then(|| t("Spielt gerade keinen Ton ab"));
-        host::show_osd(Osd { name: t("Gesamtlautstärke"), pct: p, muted, note, hwnd, list, ..Default::default() });
+        host::show_osd(Osd { name: t("Gesamtlautstärke"), pct: Some(p), muted, hwnd, list, ..Default::default() });
     }
 
     /// Some players (e.g. VLC) mirror their session volume into their own volume control and write it back slightly
@@ -1008,7 +1018,7 @@ impl Engine {
         let Some(ev) = self.default_volume() else { return };
         let p = p.clamp(0, 100);
         if cfg().keep_master {
-            settings::change(|c| c.master_level = p);
+            settings::change(|c| c.master_level = Some(p));
         }
         let _ = unsafe { ev.SetMasterVolumeLevelScalar(p as f32 / 100.0, &self.context) };
     }
@@ -1019,9 +1029,9 @@ impl Engine {
         settings::change(|c| {
             if let Some(v) = now
                 && on
-                && !c.keep_master
+                && (!c.keep_master || c.master_level.is_none())
             {
-                c.master_level = pct(v);
+                c.master_level = Some(pct(v));
             }
             c.keep_master = on;
         });
@@ -1063,7 +1073,11 @@ impl Engine {
 
     fn sessions(&mut self, procs: &HashMap<u32, Proc>) -> Sessions {
         let mut list = vec![];
-        for (id, dev) in self.active_devices() {
+        self.default_volume(); // refreshes the default device
+        let default = self.default.as_ref().map(|d| d.0.clone());
+        let mut devices = self.active_devices();
+        devices.sort_by_key(|d| Some(&d.0) != default.as_ref()); // an app on two devices shows its volume on the default one
+        for (id, dev) in devices {
             unsafe {
                 if !self.managers.contains_key(&id) {
                     let Ok(m) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
@@ -1082,6 +1096,10 @@ impl Engine {
                     }
                     let pid = ctl.GetProcessId().unwrap_or(0);
                     let system = ctl.IsSystemSoundsSession() == S_OK;
+                    // every device has system sounds, but only the ones of the default device can be heard
+                    if system && default.as_ref().is_some_and(|d| *d != id) {
+                        continue;
+                    }
                     let proc = procs.get(&pid);
                     if !system && proc.is_none() {
                         continue;

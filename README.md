@@ -105,7 +105,7 @@ When the mixer window itself is in front, the wheel controls the app you used la
 | Ctrl + Louder/Quieter/Mute controls all other apps | off | While holding Ctrl, everything except the foreground app gets quieter, louder or muted |
 | Shortcuts | not set | Louder, quieter, mute on/off, next output device – a single key or a combination |
 | Devices to switch between | all | The output devices the shortcut cycles through |
-| Hold the Windows volume | on, 100 % | Resets the master volume to the value you set whenever another program changes it |
+| Hold the Windows volume | on, at its current value | Resets the master volume to the value you set whenever another program changes it. The first start takes over the volume Windows has right now |
 | Start with Windows | off | Starts hidden in the tray |
 | Open window when the program starts | on | Never opens when started with Windows |
 | Check for updates at startup | on | Asks GitHub for a newer release |
